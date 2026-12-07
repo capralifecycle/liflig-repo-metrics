@@ -9,10 +9,11 @@ import { isBotPr } from "./prUtils"
 import { coverageClass } from "./Repo"
 
 /**
- * Repo detail panel shown on the right of the table. Selecting a repo fills
- * this panel with the full detail (all updates, PRs, Aikido issues) that does
- * not fit inline. Rendered into the `#detail-panel` flex slot so it shrinks the
- * rows rather than overlaying them.
+ * Repo detail panel shown on the right of the table. Selecting a repo slides
+ * this panel in with the full detail (all updates, PRs, Aikido issues) that
+ * does not fit inline; closing it or deselecting the repo slides it out.
+ * Rendered into `#detail-panel` inside a flex slot that grows and shrinks with
+ * the panel, so the table resizes alongside it rather than sitting underneath.
  */
 
 const AIKIDO_SEVERITY_ORDER: AikidoSeverity[] = [
@@ -75,33 +76,40 @@ export const RepoSidebar: React.FC<Props> = ({ repo, onClose }) => {
     [],
   )
 
+  // Keeps the last selected repo rendered while the panel slides out.
+  const [shownRepo, setShownRepo] = React.useState(repo)
+  if (repo != null && repo !== shownRepo) setShownRepo(repo)
+
+  const open = repo != null
+
   React.useEffect(() => {
-    if (repo == null) return
+    if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose()
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [repo, onClose])
+  }, [open, onClose])
+
 
   if (target == null) return null
 
-  // The panel stays open; when nothing is selected, prompt the user.
-  if (repo == null) {
-    return createPortal(
-      <aside
-        className="repo-sidebar repo-sidebar--placeholder"
-        aria-label="Repo details"
-      >
-        <div className="repo-sidebar-placeholder">
-          <GitHubIcon />
-          <p>Select a repository to see details.</p>
-        </div>
-      </aside>,
-      target,
-    )
-  }
+  return createPortal(
+    <div className={`detail-panel${open ? " detail-panel--open" : ""}`}>
+      <aside className="repo-sidebar" aria-label="Repo details" inert={!open}>
+        {shownRepo != null && (
+          <RepoDetails repo={shownRepo} onClose={onClose} />
+        )}
+      </aside>
+    </div>,
+    target,
+  )
+}
 
+const RepoDetails: React.FC<{ repo: Repo; onClose: () => void }> = ({
+  repo,
+  onClose,
+}) => {
   const base = repoBaseUrl(repo)
   const github = repo.metrics.github
   // Human PRs first, then bots; newest first within each group.
@@ -136,8 +144,8 @@ export const RepoSidebar: React.FC<Props> = ({ repo, onClose }) => {
   // Renovate's own dashboard links here for the repo's run logs (Mend portal).
   const mendUrl = `https://app.renovatebot.com/dashboard#github/${encodeURI(repo.id)}`
 
-  return createPortal(
-    <aside className="repo-sidebar" aria-label="Repo details">
+  return (
+    <>
       <header className="repo-sidebar-header">
         <div className="repo-sidebar-title">
           <GitHubIcon />
@@ -356,8 +364,7 @@ export const RepoSidebar: React.FC<Props> = ({ repo, onClose }) => {
           </>
         )}
       </Section>
-    </aside>,
-    target,
+    </>
   )
 }
 

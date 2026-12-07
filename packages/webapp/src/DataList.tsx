@@ -481,7 +481,7 @@ export const DataList: React.FC<Props> = ({ data, filter }) => {
               filterVulName={state.filterVulName}
               selectedRepoId={selectedRepoId ?? undefined}
               onSelectRepo={handleSelectRepo}
-              compact
+              compact={selectedRepo != null}
             />
           </React.Fragment>
         )

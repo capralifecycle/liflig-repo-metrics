@@ -44,6 +44,12 @@
 }
 
 .app-layout {
+  --detail-panel-width: max(340px, 40cqw);
+  /* Shared by the detail panel and the table columns so they move together. */
+  --detail-panel-open: 220ms cubic-bezier(0.33, 1, 0.68, 1);
+  --detail-panel-close: 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  container-type: inline-size;
+  overflow: clip;
   display: flex;
   height: calc(100vh - 52px);
 }
@@ -118,16 +124,26 @@ th {
   overflow: hidden;
 }
 
+.repo-metrics-table-wrap th,
+.repo-metrics-table-wrap td {
+  transition:
+    width var(--detail-panel-close),
+    padding var(--detail-panel-close);
+}
+
 /* Tighten cell padding in the squeezed layout to give the columns room. */
 .repo-metrics-table-wrap.compact th,
 .repo-metrics-table-wrap.compact td {
   padding-left: 8px;
   padding-right: 8px;
+  transition:
+    width var(--detail-panel-open),
+    padding var(--detail-panel-open);
 }
 
 /* Keep the repo name on one line (ellipsis) so a row never grows to two lines
-   from a long name wrapping — including during the panel's open/close
-   animation, when the table is briefly narrow but not yet in compact mode. */
+   from a long name wrapping, including while the table resizes with the
+   detail panel. */
 .repo-metrics-table-wrap .repo-link {
   display: block;
   white-space: nowrap;
@@ -676,19 +692,33 @@ button:hover {
 
 /* ── Repo detail sidebar ── */
 
-/* Static flex slot that holds the always-open detail panel, shrinking the
-   table to the remaining width rather than overlaying it. */
-.detail-panel {
-  flex: 0 0 40%;
-  max-width: 40%;
-  overflow: hidden;
+/* The flex slot inside is created by React together with the panel, so a
+   deep-linked panel appears in place instead of sliding in on load. */
+.detail-panel-slot {
+  display: contents;
 }
 
+/* One width transition both slides the panel, which hangs off this slot's left
+   edge, and resizes the table, so the two cannot drift apart. */
+.detail-panel {
+  flex: none;
+  width: 0;
+  transition: width var(--detail-panel-close);
+}
+
+.detail-panel--open {
+  width: var(--detail-panel-width);
+  transition: width var(--detail-panel-open);
+}
+
+/* A visibility transition holds "visible" until it ends, so the panel hides
+   only once it has slid out. */
 .repo-sidebar {
-  width: 40vw;
-  min-width: 340px;
+  width: var(--detail-panel-width);
   height: 100%;
   box-sizing: border-box;
+  visibility: hidden;
+  transition: visibility var(--detail-panel-close);
   overflow-y: auto;
   background: var(--color-background);
   border-left: 1px solid var(--color-secondary);
@@ -699,32 +729,16 @@ button:hover {
   gap: 20px;
 }
 
-/* Empty-state prompt shown when no repo is selected. */
-.repo-sidebar--placeholder {
-  align-items: center;
-  justify-content: center;
+.detail-panel--open .repo-sidebar {
+  visibility: visible;
+  transition: none;
 }
 
-.repo-sidebar-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  color: var(--color-mute);
-  text-align: center;
-  opacity: 0.8;
-}
-
-.repo-sidebar-placeholder img,
-.repo-sidebar-placeholder svg {
-  width: 32px;
-  height: 32px;
-  opacity: 0.5;
-}
-
-.repo-sidebar-placeholder p {
-  margin: 0;
-  font-size: 14px;
+@media (prefers-reduced-motion: reduce) {
+  .app-layout {
+    --detail-panel-open: 0s;
+    --detail-panel-close: 0s;
+  }
 }
 
 .repo-sidebar-header {
