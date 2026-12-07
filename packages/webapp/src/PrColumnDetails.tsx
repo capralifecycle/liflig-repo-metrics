@@ -2,17 +2,21 @@ import type { Metrics } from "@liflig/repo-metrics-repo-collector-types"
 import { formatDistance } from "date-fns"
 import type * as React from "react"
 import { Highlight } from "./Highlight"
+import type { Match } from "./search"
+
+type Pr = Metrics["github"]["prs"][number]
 
 interface Props {
-  prs: Metrics["github"]["prs"]
+  prs: Pr[]
   repoBaseUrl: string
-  filterUpdateName: string
+  /** PRs matching the search, listed in place of the count when non-empty. */
+  matches: Match<Pr>[]
 }
 
 export const PrColumnDetails: React.FC<Props> = ({
   prs,
   repoBaseUrl,
-  filterUpdateName,
+  matches,
 }) => {
   if (prs.length === 0) {
     return null
@@ -20,23 +24,14 @@ export const PrColumnDetails: React.FC<Props> = ({
 
   const now = new Date()
 
-  const hasSearch = filterUpdateName !== ""
-  const matchingPrs = hasSearch
-    ? prs.filter((pr) =>
-        pr.title.toLowerCase().includes(filterUpdateName.toLowerCase()),
-      )
-    : []
-
-  const prsToShow = matchingPrs.length > 0 ? matchingPrs : []
-
-  if (prsToShow.length > 0) {
+  if (matches.length > 0) {
     return (
       <ul className="detail-list">
-        {prsToShow.map((pr, idx) => (
-          <li key={idx} className="detail-item">
+        {matches.map(({ item: pr, ranges }, idx) => (
+          <li key={pr.number} className="detail-item">
             <span className="detail-index">{idx + 1}</span>
             <a href={`${repoBaseUrl}/pull/${pr.number}`}>#{pr.number}</a>{" "}
-            <Highlight text={pr.title} search={filterUpdateName} />
+            <Highlight text={pr.title} ranges={ranges} />
             <span className="detail-meta">
               {" "}· {pr.author} · {formatDistance(pr.createdAt, now, { addSuffix: true })}
             </span>

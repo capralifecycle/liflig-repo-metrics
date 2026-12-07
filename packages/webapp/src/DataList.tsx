@@ -10,8 +10,18 @@ import { DataGroup } from "./DataGroup"
 import { ENABLE_GLOBAL_STATS, ENABLE_SORT_BY_RENOVATE_DAYS, type Filter } from "./filter"
 import { toQueryString } from "./filter"
 import { FilterActionType, filterReducer } from "./filterReducer"
-import { isActionableRepo } from "./Repo"
+import { Highlight } from "./Highlight"
+import { isActionableRepo, type RepoSearch } from "./Repo"
 import { RepoSidebar } from "./RepoSidebar"
+import { SearchBar } from "./SearchBar"
+import {
+  countByCategory,
+  hasMatches,
+  type MatchRange,
+  parseQuery,
+  searchRepo,
+  shows,
+} from "./search"
 import { isBotPr } from "./prUtils"
 import { buildMarkdownSummary } from "./copyUtils"
 import { commitHash } from "./commitHash" with { type: "macro" }
@@ -26,6 +36,10 @@ const TODO_FILTERS: (keyof Filter)[] = [
   "showOnlyWithBotPrs",
   "showOnlyWithVulns",
 ]
+
+/** The team or system a repo is listed under, depending on the grouping. */
+const groupKeyOf = (repo: Repo, groupBy: Filter["groupBy"]) =>
+  (groupBy === "system" ? repo.system : repo.responsible) ?? "Unknown"
 
 /** The repo name in the `?selectedRepo=<name>` deep link, if any. */
 export const selectedRepoNameFromUrl = (): string | null =>
@@ -88,11 +102,6 @@ export const DataList: React.FC<Props> = ({
   }, [state, selectedRepo])
 
   function filterRepo(repo: Repo): boolean {
-    if (
-      state.filterRepoName !== "" &&
-      !repo.id.toUpperCase().includes(state.filterRepoName.toUpperCase())
-    )
-      return false
     const anyFilterActive =
       state.showOnlyWithPrs ||
       state.showOnlyWithBotPrs ||
@@ -108,25 +117,35 @@ export const DataList: React.FC<Props> = ({
     return true
   }
 
-  const prSearch = state.filterUpdateName.toLowerCase()
-  const vulSearch = state.filterVulName.toLowerCase()
+  const searchTerms = React.useMemo(
+    () => parseQuery(state.search),
+    [state.search],
+  )
+  const searchMatches = React.useMemo(
+    () =>
+      searchTerms == null
+        ? null
+        : new Map(
+            data.repos.map((repo) => [
+              repo.id,
+              searchRepo(searchTerms, repo, groupKeyOf(repo, state.groupBy)),
+            ]),
+          ),
+    [searchTerms, data.repos, state.groupBy],
+  )
+  const search: RepoSearch | null =
+    searchMatches == null
+      ? null
+      : { matches: searchMatches, filter: state.searchCategory }
 
-  function filterByPrTitle(repo: Repo): boolean {
-    return repo.metrics.github.prs.some((pr) =>
-      pr.title.toLowerCase().includes(prSearch),
-    )
-  }
-
-  function filterByVulnerability(repo: Repo): boolean {
-    return repo.metrics.aikido.issues.some((i) =>
-      i.title.toLowerCase().includes(vulSearch),
-    )
-  }
-
-  const filteredRepos = data.repos
-    .filter(filterRepo)
-    .filter((it) => prSearch === "" || filterByPrTitle(it))
-    .filter((it) => vulSearch === "" || filterByVulnerability(it))
+  const sidebarFilteredRepos = data.repos.filter(filterRepo)
+  const filteredRepos =
+    search == null
+      ? sidebarFilteredRepos
+      : sidebarFilteredRepos.filter((repo) => {
+          const matches = search.matches.get(repo.id)
+          return matches != null && hasMatches(matches, search.filter)
+        })
 
   const byResponsible = groupBy(
     filteredRepos,
@@ -203,6 +222,21 @@ export const DataList: React.FC<Props> = ({
     : state.selectedTeams
         .filter((t) => t in activeGrouped)
         .sort()
+
+  // Counted before the category filter, so each category shows what picking
+  // it would list.
+  const searchCounts =
+    searchMatches == null
+      ? null
+      : countByCategory(
+          sidebarFilteredRepos
+            .filter(
+              (repo) =>
+                allTeamsSelected ||
+                state.selectedTeams.includes(groupKeyOf(repo, state.groupBy)),
+            )
+            .flatMap((repo) => searchMatches.get(repo.id) ?? []),
+        )
 
   const toggleTeam = (team: string) =>
     dispatch({
@@ -343,62 +377,27 @@ export const DataList: React.FC<Props> = ({
               </div>
             )}
           </div>
-          <div className="filter-group">
-            <span className="filter-group-label">Search</span>
-            <input
-              type="text"
-              className="sidebar-search"
-              value={state.filterRepoName}
-              onChange={(e) => {
+          <div className="todo">
+            <button
+              type="button"
+              className={`todo-btn${TODO_FILTERS.every((f) => state[f]) ? " todo-btn-active" : ""}`}
+              aria-describedby="todo-help"
+              onClick={() => {
+                const allOn = TODO_FILTERS.every((f) => state[f])
                 dispatch({
-                  type: FilterActionType.CHANGE_SEARCH_FILTER,
-                  prop: "filterRepoName",
-                  payload: e.target.value,
+                  type: FilterActionType.SET_BOOLEANS,
+                  prop: String(!allOn),
+                  payload: TODO_FILTERS.join(","),
                 })
               }}
-              placeholder="Repo..."
-            />
-            <input
-              type="text"
-              className="sidebar-search"
-              value={state.filterUpdateName}
-              onChange={(e) => {
-                dispatch({
-                  type: FilterActionType.CHANGE_SEARCH_FILTER,
-                  prop: "filterUpdateName",
-                  payload: e.target.value,
-                })
-              }}
-              placeholder="PR..."
-            />
-            <input
-              type="text"
-              className="sidebar-search"
-              value={state.filterVulName}
-              onChange={(e) => {
-                dispatch({
-                  type: FilterActionType.CHANGE_SEARCH_FILTER,
-                  prop: "filterVulName",
-                  payload: e.target.value,
-                })
-              }}
-              placeholder="Vulnerability..."
-            />
+            >
+              TODO
+            </button>
+            <span id="todo-help" role="tooltip" className="todo-tooltip">
+              Shows only repos with something to triage: open PRs, bot PRs or
+              vulnerabilities. Toggles the matching filters below.
+            </span>
           </div>
-          <button
-            type="button"
-            className={`todo-btn${TODO_FILTERS.every((f) => state[f]) ? " todo-btn-active" : ""}`}
-            onClick={() => {
-              const allOn = TODO_FILTERS.every((f) => state[f])
-              dispatch({
-                type: FilterActionType.SET_BOOLEANS,
-                prop: String(!allOn),
-                payload: TODO_FILTERS.join(","),
-              })
-            }}
-          >
-            TODO
-          </button>
           <div className="filter-group">
             <span className="filter-group-label">Filter</span>
             <Checkbox
@@ -485,6 +484,29 @@ export const DataList: React.FC<Props> = ({
         </>,
         footerEl,
       )}
+      <SearchBar
+        value={state.search}
+        onChange={(value) =>
+          dispatch({
+            type: FilterActionType.CHANGE_SEARCH_FILTER,
+            prop: "search",
+            payload: value,
+          })
+        }
+        counts={searchCounts}
+        groupLabel={state.groupBy === "system" ? "Systems" : "Teams"}
+        category={state.searchCategory}
+        onCategoryChange={(category) =>
+          dispatch({
+            type: FilterActionType.SET_SEARCH_CATEGORY,
+            prop: "searchCategory",
+            payload: category,
+          })
+        }
+      />
+      {search != null && !visibleTeams.some((key) => activeGrouped[key]) && (
+        <p className="search-empty">No matches for “{state.search.trim()}”.</p>
+      )}
       {visibleTeams.map((groupKey) => {
         const repos = activeGrouped[groupKey]
         if (!repos) return null
@@ -492,6 +514,11 @@ export const DataList: React.FC<Props> = ({
           <React.Fragment key={groupKey}>
             <SectionHeader
               responsible={groupKey}
+              nameRanges={
+                search != null && shows(search.filter, "group")
+                  ? (search.matches.get(repos[0].id)?.group?.ranges ?? null)
+                  : null
+              }
               repos={repos}
               allRepos={activeAllGrouped[groupKey] ?? repos}
               aggregatedAt={data.aggregatedAt}
@@ -499,9 +526,7 @@ export const DataList: React.FC<Props> = ({
             <DataGroup
               repos={repos}
               sortByRenovateDays={state.sortByRenovateDays}
-              filterRepoName={state.filterRepoName}
-              filterUpdateName={state.filterUpdateName}
-              filterVulName={state.filterVulName}
+              search={search}
               selectedRepoId={selectedRepoId ?? undefined}
               onSelectRepo={handleSelectRepo}
               compact={selectedRepo != null}
@@ -594,10 +619,12 @@ const SystemToggleGrid: React.FC<{
 
 const SectionHeader: React.FC<{
   responsible: string
+  /** Spans of the name to highlight as search matches. */
+  nameRanges: readonly MatchRange[] | null
   repos: Repo[]
   allRepos: Repo[]
   aggregatedAt: string
-}> = ({ responsible, repos, allRepos, aggregatedAt }) => {
+}> = ({ responsible, nameRanges, repos, allRepos, aggregatedAt }) => {
   const updates = sumBy(
     repos,
     (it) =>
@@ -611,7 +638,9 @@ const SectionHeader: React.FC<{
   return (
     <div className="section-header">
       <div className="section-title-row">
-        <h2>{responsible}</h2>
+        <h2>
+          <Highlight text={responsible} ranges={nameRanges} />
+        </h2>
         <CopySummaryButton repos={allRepos} team={responsible} aggregatedAt={aggregatedAt} />
       </div>
       <div className="section-stats">

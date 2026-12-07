@@ -1,4 +1,5 @@
 import type { Filter } from "./filter"
+import { parseCategoryFilter } from "./search"
 
 export enum FilterActionType {
   TOGGLE_BOOLEAN = "toggle_boolean",
@@ -8,6 +9,7 @@ export enum FilterActionType {
   CHANGE_NUMBER_OF_DAYS = "change_number_of_days",
   SET_BOOLEANS = "set_booleans",
   SET_GROUP_BY = "set_group_by",
+  SET_SEARCH_CATEGORY = "set_search_category",
 }
 
 interface FilterAction<T = keyof Filter> {
@@ -58,8 +60,18 @@ export function filterReducer(state: Filter, action: FilterAction): Filter {
         ...state,
         [action.prop]: newFilterValue,
       }
+      // A cleared search starts the next one across all categories.
+      if (action.prop === "search" && newFilterValue.trim() === "") {
+        newFilterState.searchCategory = "all"
+      }
       return newFilterState
     }
+
+    case FilterActionType.SET_SEARCH_CATEGORY:
+      return {
+        ...state,
+        searchCategory: parseCategoryFilter(action.payload ?? ""),
+      }
 
     case FilterActionType.SET_GROUP_BY: {
       const value = action.payload as "responsible" | "system"

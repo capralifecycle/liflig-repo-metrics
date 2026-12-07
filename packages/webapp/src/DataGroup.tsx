@@ -1,14 +1,12 @@
 import type { Repo } from "@liflig/repo-metrics-repo-collector-types"
 import type * as React from "react"
-import { repoColumns } from "./Repo"
+import { type RepoSearch, repoColumns } from "./Repo"
 import Table from "./Table"
 
 interface Props {
   repos: Repo[]
   sortByRenovateDays: boolean
-  filterRepoName: string
-  filterUpdateName: string
-  filterVulName: string
+  search: RepoSearch | null
   selectedRepoId?: string
   onSelectRepo: (repo: Repo) => void
   compact?: boolean
@@ -17,9 +15,7 @@ interface Props {
 export const DataGroup: React.FC<Props> = ({
   repos,
   sortByRenovateDays,
-  filterRepoName,
-  filterUpdateName,
-  filterVulName,
+  search,
   selectedRepoId,
   onSelectRepo,
   compact,
@@ -57,9 +53,7 @@ export const DataGroup: React.FC<Props> = ({
           onRowClick={onSelectRepo}
           selectedKey={selectedRepoId}
           columns={repoColumns({
-            filterRepoName,
-            filterUpdateName,
-            filterVulName,
+            search,
             compact,
           })}
         />

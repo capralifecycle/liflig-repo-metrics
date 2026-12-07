@@ -212,6 +212,7 @@ tasks:
     dir: "{{.webapp}}"
     deps: [types.build]
     cmds:
+      - bun run test
       - bun run build
 
   webapp.clean:

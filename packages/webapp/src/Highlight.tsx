@@ -1,18 +1,22 @@
-import type * as React from "react"
+import * as React from "react"
+import type { MatchRange } from "./search"
 
 interface Props {
   text: string
-  search: string
+  ranges?: readonly MatchRange[] | null
 }
 
-export const Highlight: React.FC<Props> = ({ text, search }) => {
-  if (search === "") return <>{text}</>
+/** Renders `text` with the given spans marked. */
+export const Highlight: React.FC<Props> = ({ text, ranges }) => {
+  if (ranges == null || ranges.length === 0) return <>{text}</>
 
-  const idx = text.toLowerCase().indexOf(search.toLowerCase())
-  if (idx === -1) return <>{text}</>
-
-  const before = text.slice(0, idx)
-  const match = text.slice(idx, idx + search.length)
-  const after = text.slice(idx + search.length)
-  return <span>{before}<mark>{match}</mark>{after}</span>
+  const parts: React.ReactNode[] = []
+  let at = 0
+  for (const [start, end] of ranges) {
+    if (start > at) parts.push(text.slice(at, start))
+    parts.push(<mark key={start}>{text.slice(start, end)}</mark>)
+    at = end
+  }
+  if (at < text.length) parts.push(text.slice(at))
+  return <span>{parts}</span>
 }

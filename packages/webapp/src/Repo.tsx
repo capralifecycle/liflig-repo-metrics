@@ -7,24 +7,39 @@ import { Highlight } from "./Highlight"
 import { AikidoIcon, GitHubIcon, PrIcon } from "./Icons"
 import { PrColumnDetails } from "./PrColumnDetails"
 import { isBotPr } from "./prUtils"
+import {
+  type CategoryFilter,
+  type RepoMatches,
+  type SearchCategory,
+  shows,
+} from "./search"
 import type { Column } from "./Table"
 
+/** An active search: each repo's matches and which categories to list. */
+export interface RepoSearch {
+  matches: ReadonlyMap<string, RepoMatches>
+  filter: CategoryFilter
+}
+
 export const repoColumns = (props: {
-  filterRepoName: string
-  filterUpdateName: string
-  filterVulName: string
+  search: RepoSearch | null
   /**
    * Column widths for while the detail panel is open and the table is
    * squeezed to ~60% width.
    */
   compact?: boolean
 }): Column<Repo>[] => {
-  const {
-    filterRepoName,
-    filterUpdateName,
-    filterVulName,
-    compact = false,
-  } = props
+  const { search, compact = false } = props
+
+  /** The repo's matches in `category`, or null when they are not listed. */
+  const matchesIn = <C extends SearchCategory>(
+    repo: Repo,
+    category: C,
+  ): RepoMatches[C] | null => {
+    if (search == null || !shows(search.filter, category)) return null
+    return search.matches.get(repo.id)?.[category] ?? null
+  }
+
   const columns: Column<Repo>[] = [
     {
       header: "Repo",
@@ -34,10 +49,32 @@ export const repoColumns = (props: {
         return repo.name.toLowerCase()
       },
       render: (repo, _isExpanded) => {
+        const dependencies = matchesIn(repo, "dependencies") ?? []
         return (
-          <span className="repo-link" title={repo.name}>
-            <span className="repo-name"><Highlight text={repo.name} search={filterRepoName} /></span>
-          </span>
+          <>
+            <span className="repo-link" title={repo.name}>
+              <span className="repo-name">
+                <Highlight text={repo.name} ranges={matchesIn(repo, "repos")} />
+              </span>
+            </span>
+            {dependencies.length > 0 && (
+              <ul className="detail-list">
+                {dependencies.map(({ item: dep, ranges }, idx) => (
+                  <li
+                    key={idx}
+                    className={`detail-item${dep.isActionable ? "" : " detail-item-muted"}`}
+                    title={dep.categoryName}
+                  >
+                    <span className="detail-index">{idx + 1}</span>
+                    <span>
+                      <Highlight text={dep.name} ranges={ranges} />
+                      <span className="detail-meta"> → {dep.toVersion}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
         )
       },
     },
@@ -54,7 +91,7 @@ export const repoColumns = (props: {
           <PrColumnDetails
             prs={repo.metrics.github.prs.filter((it) => !isBotPr(it))}
             repoBaseUrl={repoBaseUrl(repo)}
-            filterUpdateName={filterUpdateName}
+            matches={matchesIn(repo, "prs") ?? []}
           />
         )
       },
@@ -72,7 +109,7 @@ export const repoColumns = (props: {
           <PrColumnDetails
             prs={repo.metrics.github.prs.filter((it) => isBotPr(it))}
             repoBaseUrl={repoBaseUrl(repo)}
-            filterUpdateName={filterUpdateName}
+            matches={matchesIn(repo, "botPrs") ?? []}
           />
         )
       },
@@ -100,37 +137,30 @@ export const repoColumns = (props: {
           />
         )
 
-        const hasVulSearch = filterVulName !== ""
-        const matchingIssues = hasVulSearch
-          ? aikido.issues.filter((i) =>
-              i.title.toLowerCase().includes(filterVulName.toLowerCase()),
-            )
-          : []
-        const showDetails = matchingIssues.length > 0
-        if (!showDetails) {
+        const matching = matchesIn(repo, "vulns") ?? []
+        if (matching.length === 0) {
           return summary
         }
 
-        const listed = matchingIssues
-        const sorted = [...listed].sort(
+        const sorted = [...matching].sort(
           (a, b) =>
-            AIKIDO_SEVERITY_ORDER.indexOf(a.severity) -
-              AIKIDO_SEVERITY_ORDER.indexOf(b.severity) ||
-            a.title.localeCompare(b.title),
+            AIKIDO_SEVERITY_ORDER.indexOf(a.item.severity) -
+              AIKIDO_SEVERITY_ORDER.indexOf(b.item.severity) ||
+            a.item.title.localeCompare(b.item.title),
         )
         return (
           <>
             {summary}
             <ul className="detail-list">
-              {sorted.map((issue, idx) => (
-                <li key={idx} className="detail-item">
+              {sorted.map(({ item: issue, ranges }, idx) => (
+                <li key={issue.groupId} className="detail-item">
                   <span className="detail-index">{idx + 1}</span>
                   <a
                     href={aikidoIssueUrl(aikido.repoId, issue.groupId)}
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <Highlight text={issue.title} search={filterVulName} />
+                    <Highlight text={issue.title} ranges={ranges} />
                   </a>
                   <span
                     className={`detail-severity severity-${issue.severity}`}
