@@ -3,6 +3,7 @@ import type { Repo } from "@liflig/repo-metrics-repo-collector-types"
 import {
   countByCategory,
   countMatches,
+  hasListedMatches,
   hasMatches,
   matchText,
   parseCategoryFilter,
@@ -47,6 +48,16 @@ describe("matchText", () => {
   })
 
   // biome-ignore format: one case per line keeps the table readable
+  test("keeps highlight offsets when lower-casing changes a letter's length", () => {
+    expect(match("core", "İstanbul core")).toEqual([[9, 13]])
+    expect(match("İstanbul", "İstanbul core")).toEqual([[0, 8]])
+  })
+
+  test("gives up quickly on a long term that almost matches many word starts", () => {
+    const text = Array.from({ length: 80 }, () => "aa").join(" ")
+    expect(match("aaaaaaaaaaaaaaaaaab", text)).toBeNull()
+  })
+
   test.each([
     ["pieces that start mid-word", "ttpore", "http4k-core"],
     ["scattered one-letter pieces", "kotlin", "Keep old tooling in line"],
@@ -132,6 +143,30 @@ describe("searchRepo", () => {
     expect(hasMatches(matches, "all")).toBe(true)
     expect(hasMatches(matches, "repos")).toBe(true)
     expect(hasMatches(matches, "vulns")).toBe(false)
+  })
+
+  test("lists PR, vulnerability and dependency matches, not name or team matches", () => {
+    expect(
+      hasListedMatches(searchRepo(["kotlin"], repo, "team-x"), "all"),
+    ).toBe(true)
+    expect(
+      hasListedMatches(searchRepo(["kotlin"], repo, "team-x"), "repos"),
+    ).toBe(false)
+    expect(
+      hasListedMatches(searchRepo(["kotlin"], repo, "team-x"), "botPrs"),
+    ).toBe(true)
+    expect(
+      hasListedMatches(searchRepo(["stdlib"], repo, "team-x"), "dependencies"),
+    ).toBe(true)
+    expect(
+      hasListedMatches(searchRepo(["coroutines"], repo, "team-x"), "botPrs"),
+    ).toBe(false)
+    expect(
+      hasListedMatches(searchRepo(["billing"], repo, "team-x"), "all"),
+    ).toBe(false)
+    expect(hasListedMatches(searchRepo(["team"], repo, "team-x"), "all")).toBe(
+      false,
+    )
   })
 
   test("totals matches per category across repos, counting each team once", () => {

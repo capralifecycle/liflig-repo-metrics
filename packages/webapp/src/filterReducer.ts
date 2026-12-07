@@ -1,93 +1,59 @@
-import type { Filter } from "./filter"
-import { parseCategoryFilter } from "./search"
+import type { BooleanFilterKey, Filter } from "./filter"
+import type { CategoryFilter } from "./search"
 
 export enum FilterActionType {
   TOGGLE_BOOLEAN = "toggle_boolean",
-  TOGGLE_TEAM = "toggle_team",
   SET_TEAMS = "set_teams",
-  CHANGE_SEARCH_FILTER = "change_search_filter",
-  CHANGE_NUMBER_OF_DAYS = "change_number_of_days",
-  SET_BOOLEANS = "set_booleans",
-  SET_GROUP_BY = "set_group_by",
+  SET_SEARCH = "set_search",
   SET_SEARCH_CATEGORY = "set_search_category",
+  SET_GROUP_BY = "set_group_by",
+  CLEAR_FILTERS = "clear_filters",
 }
 
-interface FilterAction<T = keyof Filter> {
-  type: FilterActionType
-  prop: T
-  payload?: string
-}
+export type FilterAction =
+  | { type: FilterActionType.TOGGLE_BOOLEAN; prop: BooleanFilterKey }
+  | { type: FilterActionType.SET_TEAMS; teams: string[] }
+  | { type: FilterActionType.SET_SEARCH; search: string }
+  | { type: FilterActionType.SET_SEARCH_CATEGORY; category: CategoryFilter }
+  | { type: FilterActionType.SET_GROUP_BY; groupBy: Filter["groupBy"] }
+  | { type: FilterActionType.CLEAR_FILTERS }
 
 export function filterReducer(state: Filter, action: FilterAction): Filter {
   switch (action.type) {
     case FilterActionType.TOGGLE_BOOLEAN:
       return { ...state, [action.prop]: !state[action.prop] }
 
-    case FilterActionType.CHANGE_NUMBER_OF_DAYS: {
-      const newValue = action.payload
-      if (newValue !== undefined && isValidNumberOfDays(newValue)) {
-        return { ...state, [action.prop]: newValue }
-      }
-      return state
-    }
+    case FilterActionType.SET_TEAMS:
+      return { ...state, selectedTeams: action.teams }
 
-    case FilterActionType.TOGGLE_TEAM: {
-      const team = action.payload
-      if (!team) return state
-      const prev = state.selectedTeams
-      const selectedTeams = prev.includes(team)
-        ? prev.filter((it) => it !== team)
-        : [...prev, team]
-      return { ...state, selectedTeams }
-    }
-    case FilterActionType.SET_TEAMS: {
-      const teams = action.payload ? action.payload.split(",") : []
-      return { ...state, selectedTeams: teams }
-    }
-
-    case FilterActionType.SET_BOOLEANS: {
-      const props = (action.payload ?? "").split(",")
-      const value = action.prop === "true"
-      const updates = Object.fromEntries(props.map((p) => [p, value]))
-      return { ...state, ...updates }
-    }
-
-    case FilterActionType.CHANGE_SEARCH_FILTER: {
-      if (action.payload === null || action.payload === undefined) return state
-
-      const newFilterValue: string = action.payload
-      const newFilterState = {
-        ...state,
-        [action.prop]: newFilterValue,
-      }
-      // A cleared search starts the next one across all categories.
-      if (action.prop === "search" && newFilterValue.trim() === "") {
-        newFilterState.searchCategory = "all"
-      }
-      return newFilterState
-    }
-
-    case FilterActionType.SET_SEARCH_CATEGORY:
+    case FilterActionType.SET_SEARCH:
       return {
         ...state,
-        searchCategory: parseCategoryFilter(action.payload ?? ""),
+        search: action.search,
+        // A cleared search starts the next one across all categories.
+        searchCategory:
+          action.search.trim() === "" ? "all" : state.searchCategory,
       }
 
-    case FilterActionType.SET_GROUP_BY: {
-      const value = action.payload as "responsible" | "system"
-      return { ...state, groupBy: value }
-    }
+    case FilterActionType.SET_SEARCH_CATEGORY:
+      return { ...state, searchCategory: action.category }
 
-    default:
-      throw new Error()
+    case FilterActionType.SET_GROUP_BY:
+      return action.groupBy === state.groupBy
+        ? state
+        : // Selected teams name the other grouping's groups, so they go.
+          { ...state, groupBy: action.groupBy, selectedTeams: [] }
+
+    case FilterActionType.CLEAR_FILTERS:
+      return {
+        ...state,
+        search: "",
+        searchCategory: "all",
+        selectedTeams: [],
+        showOnlyWithPrs: false,
+        showOnlyWithBotPrs: false,
+        showOnlyWithVulns: false,
+        showOnlyMissingCoverage: false,
+      }
   }
-}
-
-const isValidNumberOfDays: (value: string) => boolean = (value) => {
-  const numberValue = Number(value)
-  return (
-    !Number.isNaN(numberValue) &&
-    Number.isInteger(numberValue) &&
-    numberValue > 0
-  )
 }

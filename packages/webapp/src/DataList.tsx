@@ -2,23 +2,40 @@ import type {
   Repo,
   WebappData,
 } from "@liflig/repo-metrics-repo-collector-types"
-import { groupBy, sumBy } from "lodash-es"
+import { formatDistance } from "date-fns"
+import { countBy, groupBy, sumBy } from "lodash-es"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { Checkbox } from "./Checkbox"
 import { DataGroup } from "./DataGroup"
-import { ENABLE_GLOBAL_STATS, ENABLE_SORT_BY_RENOVATE_DAYS, type Filter } from "./filter"
-import { toQueryString } from "./filter"
+import {
+  type BooleanFilterKey,
+  ENABLE_GLOBAL_STATS,
+  ENABLE_SORT_BY_RENOVATE_DAYS,
+  effectiveTeams,
+  type Filter,
+  passesRepoFilters,
+  REPO_FILTERS,
+  type RepoFilterKey,
+  toQueryString,
+  toggleSection,
+  toggleTeam,
+} from "./filter"
+import { FilterSummary, type SummaryPart } from "./FilterSummary"
+import { AikidoIcon, PrIcon, RenovateIcon } from "./Icons"
 import { FilterActionType, filterReducer } from "./filterReducer"
 import { Highlight } from "./Highlight"
 import { isActionableRepo, type RepoSearch } from "./Repo"
 import { RepoSidebar } from "./RepoSidebar"
 import { SearchBar } from "./SearchBar"
+import { type GroupSection, TeamSelector } from "./TeamSelector"
+import { groupStats } from "./groupStats"
 import {
   countByCategory,
   hasMatches,
   type MatchRange,
   parseQuery,
+  type SearchCategory,
   searchRepo,
   shows,
 } from "./search"
@@ -28,14 +45,23 @@ import { commitHash } from "./commitHash" with { type: "macro" }
 
 const build = commitHash()
 
-const NONE_SENTINEL = "__none__"
+const FILTER_ICONS: Record<RepoFilterKey, React.ReactNode> = {
+  showOnlyWithPrs: <PrIcon />,
+  showOnlyWithBotPrs: <RenovateIcon />,
+  showOnlyWithVulns: <AikidoIcon />,
+  showOnlyMissingCoverage: <AikidoIcon />,
+}
 
-// Filters activated by the TODO button: repos with anything to triage.
-const TODO_FILTERS: (keyof Filter)[] = [
-  "showOnlyWithPrs",
-  "showOnlyWithBotPrs",
-  "showOnlyWithVulns",
-]
+/** Search categories as they read after "in": "“jackson” in vulnerabilities". */
+const categoryPhrase = (category: SearchCategory, groupBy: Filter["groupBy"]) =>
+  ({
+    group: groupBy === "system" ? "system names" : "team names",
+    repos: "repo names",
+    prs: "PRs",
+    botPrs: "bot PRs",
+    vulns: "vulnerabilities",
+    dependencies: "dependencies",
+  })[category]
 
 /** The team or system a repo is listed under, depending on the grouping. */
 const groupKeyOf = (repo: Repo, groupBy: Filter["groupBy"]) =>
@@ -101,22 +127,6 @@ export const DataList: React.FC<Props> = ({
     history.replaceState(null, "", queryString ? `?${queryString}` : "/")
   }, [state, selectedRepo])
 
-  function filterRepo(repo: Repo): boolean {
-    const anyFilterActive =
-      state.showOnlyWithPrs ||
-      state.showOnlyWithBotPrs ||
-      state.showOnlyWithVulns ||
-      state.showOnlyMissingCoverage
-    if (anyFilterActive) {
-      const matchesPrs = state.showOnlyWithPrs && repo.metrics.github.prs.some((p) => !isBotPr(p))
-      const matchesBotPrs = state.showOnlyWithBotPrs && repo.metrics.github.prs.some((p) => isBotPr(p))
-      const matchesVulns = state.showOnlyWithVulns && repo.metrics.aikido.issues.length > 0
-      const matchesMissingCoverage = state.showOnlyMissingCoverage && !repo.metrics.coverage
-      if (!matchesPrs && !matchesBotPrs && !matchesVulns && !matchesMissingCoverage) return false
-    }
-    return true
-  }
-
   const searchTerms = React.useMemo(
     () => parseQuery(state.search),
     [state.search],
@@ -138,14 +148,16 @@ export const DataList: React.FC<Props> = ({
       ? null
       : { matches: searchMatches, filter: state.searchCategory }
 
-  const sidebarFilteredRepos = data.repos.filter(filterRepo)
-  const filteredRepos =
-    search == null
-      ? sidebarFilteredRepos
-      : sidebarFilteredRepos.filter((repo) => {
-          const matches = search.matches.get(repo.id)
-          return matches != null && hasMatches(matches, search.filter)
-        })
+  const matchesSearch = (repo: Repo) => {
+    if (search == null) return true
+    const matches = search.matches.get(repo.id)
+    return matches != null && hasMatches(matches, search.filter)
+  }
+
+  const sidebarFilteredRepos = data.repos.filter((repo) =>
+    passesRepoFilters(state, repo),
+  )
+  const filteredRepos = sidebarFilteredRepos.filter(matchesSearch)
 
   const byResponsible = groupBy(
     filteredRepos,
@@ -164,7 +176,7 @@ export const DataList: React.FC<Props> = ({
     [data.repos],
   )
 
-  const createOnCheckHandler = (prop: keyof Filter) => () =>
+  const createOnCheckHandler = (prop: BooleanFilterKey) => () =>
     dispatch({
       type: FilterActionType.TOGGLE_BOOLEAN,
       prop,
@@ -176,99 +188,146 @@ export const DataList: React.FC<Props> = ({
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
   }
 
-  const statsByResponsible = React.useMemo(() => {
-    const grouped = groupBy(data.repos, (it) => it.responsible ?? "Unknown")
-    return Object.entries(grouped)
-      .map(([responsible, repos]) => ({
-        groupKey: responsible,
-        repos: repos.length,
-        prs: sumBy(repos, (it) => it.metrics.github.prs.length),
-        vulnerabilities: sumBy(
-          repos,
-          (it) => it.metrics.aikido.issues.length,
-        ),
-      }))
-      .sort((a, b) => a.groupKey.localeCompare(b.groupKey))
-  }, [data.repos])
-
-  const statsBySystem = React.useMemo(() => {
-    const grouped = groupBy(data.repos, (it) => it.system ?? "Unknown")
-    return Object.entries(grouped)
-      .map(([system, repos]) => ({
-        groupKey: system,
-        repos: repos.length,
-        prs: sumBy(repos, (it) => it.metrics.github.prs.length),
-        vulnerabilities: sumBy(
-          repos,
-          (it) => it.metrics.aikido.issues.length,
-        ),
-      }))
-      .sort((a, b) => a.groupKey.localeCompare(b.groupKey))
-  }, [data.repos])
-
-  const activeStats =
-    state.groupBy === "system" ? statsBySystem : statsByResponsible
+  const activeStats = React.useMemo(
+    () => groupStats(data.repos, (repo) => groupKeyOf(repo, state.groupBy)),
+    [data.repos, state.groupBy],
+  )
   const activeGrouped =
     state.groupBy === "system" ? bySystem : byResponsible
   const activeAllGrouped =
     state.groupBy === "system" ? allBySystem : allByResponsible
 
-  const allTeamsSelected =
-    state.selectedTeams.length === 0 ||
-    state.selectedTeams.length === activeStats.length
+  const groupKeys = activeStats.map((row) => row.groupKey)
+  const { teams: chosenTeams, all: allTeamsSelected } = effectiveTeams(
+    state.selectedTeams,
+    groupKeys,
+  )
 
-  const visibleTeams = allTeamsSelected
-    ? Object.keys(activeGrouped).sort()
-    : state.selectedTeams
-        .filter((t) => t in activeGrouped)
-        .sort()
+  const visibleTeams = (
+    allTeamsSelected
+      ? Object.keys(activeGrouped)
+      : chosenTeams.filter((t) => t in activeGrouped)
+  ).sort((a, b) => a.localeCompare(b))
 
-  // Counted before the category filter, so each category shows what picking
-  // it would list.
+  const inSelectedTeams = (repo: Repo) =>
+    allTeamsSelected || chosenTeams.includes(groupKeyOf(repo, state.groupBy))
+  const repoFiltersActive = REPO_FILTERS.some((filter) => state[filter.key])
+
+  // Each team, filter and search category counts the repos (or matches) it
+  // would show, given every other active choice.
+  const teamCounts = countBy(filteredRepos, (repo) =>
+    groupKeyOf(repo, state.groupBy),
+  )
+  const scopedRepos = data.repos.filter(
+    (repo) => matchesSearch(repo) && inSelectedTeams(repo),
+  )
+  const filterCounts = Object.fromEntries(
+    REPO_FILTERS.map((filter) => [
+      filter.key,
+      scopedRepos.filter(filter.test).length,
+    ]),
+  ) as Record<RepoFilterKey, number>
+  const shownCount = filteredRepos.filter(inSelectedTeams).length
+
   const searchCounts =
     searchMatches == null
       ? null
       : countByCategory(
           sidebarFilteredRepos
-            .filter(
-              (repo) =>
-                allTeamsSelected ||
-                state.selectedTeams.includes(groupKeyOf(repo, state.groupBy)),
-            )
+            .filter(inSelectedTeams)
             .flatMap((repo) => searchMatches.get(repo.id) ?? []),
         )
 
-  const toggleTeam = (team: string) =>
-    dispatch({
-      type: FilterActionType.TOGGLE_TEAM,
-      prop: "selectedTeams",
-      payload: team,
-    })
+  const groupSections: GroupSection[] =
+    state.groupBy === "system"
+      ? [
+          {
+            label: "Liflig",
+            keys: groupKeys.filter((key) => key.startsWith(LIFLIG_PREFIX)),
+          },
+          {
+            label: "Customer",
+            keys: groupKeys.filter((key) => !key.startsWith(LIFLIG_PREFIX)),
+          },
+        ]
+      : [{ label: null, keys: groupKeys }]
 
-  type SummarySort = "groupKey" | "repos" | "prs" | "vulnerabilities"
-  const [summarySort, setSummarySort] = React.useState<{
-    key: SummarySort
-    asc: boolean
-  }>({ key: "groupKey", asc: true })
+  const setTeams = (teams: string[]) =>
+    dispatch({ type: FilterActionType.SET_TEAMS, teams })
+  const clickTeam = (team: string) =>
+    setTeams(toggleTeam(chosenTeams, team, allTeamsSelected))
 
-  const toggleSummarySort = (key: SummarySort) =>
-    setSummarySort((prev) =>
-      prev.key === key ? { key, asc: !prev.asc } : { key, asc: true },
-    )
+  const searchInputRef = React.useRef<HTMLInputElement>(null)
 
-  const sortedStats = [...activeStats].sort((a, b) => {
-    const va = a[summarySort.key]
-    const vb = b[summarySort.key]
-    const cmp =
-      typeof va === "string" ? va.localeCompare(vb as string) : (va as number) - (vb as number)
-    return summarySort.asc ? cmp : -cmp
+  // Keyboard: "/" focuses the search; j and k move the focus through the
+  // repos in table order, leaving the detail panel as it is.
+  const onKeyDown = React.useEffectEvent((e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || isEditable(e.target)) return
+    if (e.key === "/") {
+      e.preventDefault()
+      searchInputRef.current?.focus()
+      return
+    }
+    if (e.key !== "j" && e.key !== "k") return
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>(".main-content tr[data-row-key]"),
+    ]
+    if (rows.length === 0) return
+    e.preventDefault()
+    const focused = rows.indexOf(document.activeElement as HTMLElement)
+    const at =
+      focused !== -1
+        ? focused
+        : rows.findIndex((row) => row.dataset.rowKey === selectedRepoId)
+    const step = e.key === "j" ? 1 : -1
+    const next =
+      at === -1
+        ? rows[step === 1 ? 0 : rows.length - 1]
+        : rows[Math.min(Math.max(at + step, 0), rows.length - 1)]
+    next.focus({ preventScroll: true })
+    next.scrollIntoView({ block: "nearest" })
   })
+  React.useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKeyDown(e)
+    window.addEventListener("keydown", listener)
+    return () => window.removeEventListener("keydown", listener)
+  }, [])
 
-  const sortIndicator = (key: SummarySort) =>
-    summarySort.key === key ? (summarySort.asc ? " ▲" : " ▼") : ""
+  // Closing from the panel hands focus back to the repo's row.
+  const closePanel = () => {
+    const closedId = selectedRepoId
+    const focusInPanel =
+      document.activeElement === document.body ||
+      document.activeElement?.closest(".repo-sidebar") != null
+    selectRepo(null)
+    if (closedId != null && focusInPanel) {
+      document
+        .querySelector<HTMLElement>(
+          `.main-content tr[data-row-key="${CSS.escape(closedId)}"]`,
+        )
+        ?.focus({ preventScroll: true })
+    }
+  }
+
+  const summarySearch: SummaryPart | null =
+    search == null
+      ? null
+      : {
+          label: (
+            <>
+              “{state.search.trim()}”
+              {state.searchCategory !== "all" &&
+                ` in ${categoryPhrase(state.searchCategory, state.groupBy)}`}
+            </>
+          ),
+          removeLabel: "Clear the search",
+          onRemove: () =>
+            dispatch({ type: FilterActionType.SET_SEARCH, search: "" }),
+        }
 
   const sidebarEl = React.useMemo(() => document.getElementById("sidebar-filters"), [])
   const footerEl = React.useMemo(() => document.getElementById("sidebar-footer"), [])
+  const statusEl = React.useMemo(() => document.getElementById("topbar-status"), [])
 
   return (
     <>
@@ -280,11 +339,11 @@ export const DataList: React.FC<Props> = ({
               <button
                 type="button"
                 className={`team-btn${state.groupBy === "responsible" ? " team-btn-active" : ""}`}
+                aria-pressed={state.groupBy === "responsible"}
                 onClick={() =>
                   dispatch({
                     type: FilterActionType.SET_GROUP_BY,
-                    prop: "groupBy",
-                    payload: "responsible",
+                    groupBy: "responsible",
                   })
                 }
               >
@@ -293,11 +352,11 @@ export const DataList: React.FC<Props> = ({
               <button
                 type="button"
                 className={`team-btn${state.groupBy === "system" ? " team-btn-active" : ""}`}
+                aria-pressed={state.groupBy === "system"}
                 onClick={() =>
                   dispatch({
                     type: FilterActionType.SET_GROUP_BY,
-                    prop: "groupBy",
-                    payload: "system",
+                    groupBy: "system",
                   })
                 }
               >
@@ -305,125 +364,33 @@ export const DataList: React.FC<Props> = ({
               </button>
             </div>
           </div>
+          <TeamSelector
+            title={state.groupBy === "system" ? "Systems" : "Teams"}
+            rows={activeStats}
+            sections={groupSections}
+            matching={teamCounts}
+            filtered={search != null || repoFiltersActive}
+            allSelected={allTeamsSelected}
+            isSelected={(key) => !allTeamsSelected && chosenTeams.includes(key)}
+            onToggle={clickTeam}
+            onToggleSection={(keys) =>
+              setTeams(toggleSection(chosenTeams, keys, allTeamsSelected))
+            }
+            onSelectAll={() => setTeams([])}
+          />
           <div className="filter-group">
-            <span className="filter-group-label">
-              {state.groupBy === "system" ? "System" : "Team"}
-            </span>
-            {state.groupBy === "system" ? (
-              <SystemToggleGrid
-                stats={activeStats}
-                allTeamsSelected={allTeamsSelected}
-                selectedTeams={state.selectedTeams}
-                onToggle={(key) => {
-                  const isNone = state.selectedTeams.includes(NONE_SENTINEL)
-                  if (allTeamsSelected || isNone) {
-                    dispatch({
-                      type: FilterActionType.SET_TEAMS,
-                      prop: "selectedTeams",
-                      payload: key,
-                    })
-                  } else {
-                    toggleTeam(key)
-                  }
-                }}
-                onSetTeams={(keys) =>
-                  dispatch({
-                    type: FilterActionType.SET_TEAMS,
-                    prop: "selectedTeams",
-                    payload: keys.length > 0 ? keys.join(",") : "",
-                  })
-                }
-              />
-            ) : (
-              <div className="team-grid">
-                <button
-                  type="button"
-                  className={`team-btn${allTeamsSelected ? " team-btn-active" : ""}`}
-                  onClick={() =>
-                    dispatch({
-                      type: FilterActionType.SET_TEAMS,
-                      prop: "selectedTeams",
-                      payload: allTeamsSelected ? NONE_SENTINEL : "",
-                    })
-                  }
-                >
-                  All
-                </button>
-                {activeStats.map((s) => {
-                  const isSelected = state.selectedTeams.includes(s.groupKey)
-                  const showAll = allTeamsSelected
-                  const isNone = state.selectedTeams.includes(NONE_SENTINEL)
-                  return (
-                    <button
-                      type="button"
-                      key={s.groupKey}
-                      className={`team-btn${showAll || isSelected ? " team-btn-active" : ""}`}
-                      onClick={() => {
-                        if (showAll || isNone) {
-                          dispatch({
-                            type: FilterActionType.SET_TEAMS,
-                            prop: "selectedTeams",
-                            payload: s.groupKey,
-                          })
-                        } else {
-                          toggleTeam(s.groupKey)
-                        }
-                      }}
-                    >
-                      {s.groupKey}
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </div>
-          <div className="todo">
-            <button
-              type="button"
-              className={`todo-btn${TODO_FILTERS.every((f) => state[f]) ? " todo-btn-active" : ""}`}
-              aria-describedby="todo-help"
-              onClick={() => {
-                const allOn = TODO_FILTERS.every((f) => state[f])
-                dispatch({
-                  type: FilterActionType.SET_BOOLEANS,
-                  prop: String(!allOn),
-                  payload: TODO_FILTERS.join(","),
-                })
-              }}
-            >
-              TODO
-            </button>
-            <span id="todo-help" role="tooltip" className="todo-tooltip">
-              Shows only repos with something to triage: open PRs, bot PRs or
-              vulnerabilities. Toggles the matching filters below.
-            </span>
-          </div>
-          <div className="filter-group">
-            <span className="filter-group-label">Filter</span>
-            <Checkbox
-              checked={state.showOnlyWithPrs}
-              onCheck={createOnCheckHandler("showOnlyWithPrs")}
-            >
-              Has PRs
-            </Checkbox>
-            <Checkbox
-              checked={state.showOnlyWithBotPrs}
-              onCheck={createOnCheckHandler("showOnlyWithBotPrs")}
-            >
-              Has bot PRs
-            </Checkbox>
-            <Checkbox
-              checked={state.showOnlyWithVulns}
-              onCheck={createOnCheckHandler("showOnlyWithVulns")}
-            >
-              Has vulns
-            </Checkbox>
-            <Checkbox
-              checked={state.showOnlyMissingCoverage}
-              onCheck={createOnCheckHandler("showOnlyMissingCoverage")}
-            >
-              Missing coverage
-            </Checkbox>
+            <span className="filter-group-label">Show repos with any of</span>
+            {REPO_FILTERS.map((filter) => (
+              <Checkbox
+                key={filter.key}
+                checked={state[filter.key]}
+                onCheck={createOnCheckHandler(filter.key)}
+                icon={FILTER_ICONS[filter.key]}
+                count={filterCounts[filter.key]}
+              >
+                {filter.label}
+              </Checkbox>
+            ))}
           </div>
           {ENABLE_SORT_BY_RENOVATE_DAYS && (
             <div className="filter-group">
@@ -436,47 +403,31 @@ export const DataList: React.FC<Props> = ({
               </Checkbox>
             </div>
           )}
-          <div className="filter-group">
-            <span className="filter-group-label">
-              {state.groupBy === "system" ? "System Stats" : "Team Stats"}
-            </span>
-            <table className="summary-table">
-              <thead>
-                <tr>
-                  <th className="clickeableHeader" onClick={() => toggleSummarySort("groupKey")}>
-                    {state.groupBy === "system" ? "System" : "Team"}{sortIndicator("groupKey")}
-                  </th>
-                  <th className="clickeableHeader" onClick={() => toggleSummarySort("repos")}>
-                    Repo{sortIndicator("repos")}
-                  </th>
-                  <th className="clickeableHeader" onClick={() => toggleSummarySort("prs")}>
-                    PRs{sortIndicator("prs")}
-                  </th>
-                  <th className="clickeableHeader" onClick={() => toggleSummarySort("vulnerabilities")}>
-                    Vuln.{sortIndicator("vulnerabilities")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedStats.map((s) => (
-                  <tr key={s.groupKey}>
-                    <td>{s.groupKey}</td>
-                    <td>{s.repos}</td>
-                    <td>{s.prs > 0 ? s.prs : "–"}</td>
-                    <td>{s.vulnerabilities > 0 ? s.vulnerabilities : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
           {ENABLE_GLOBAL_STATS && <GlobalStats repos={data.repos} />}
         </>,
         sidebarEl,
       )}
+      {statusEl && createPortal(
+        <span title={`Data collected ${formatLocalTimestamp(data.aggregatedAt)}`}>
+          Updated {formatDistance(data.aggregatedAt, new Date(), { addSuffix: true })}
+        </span>,
+        statusEl,
+      )}
       {footerEl && createPortal(
         <>
-          <p className="timestamps">
-            Last updated: {formatLocalTimestamp(data.aggregatedAt)}
+          <p className="timestamps shortcuts">
+            <span>
+              <kbd>/</kbd> search
+            </span>
+            <span>
+              <kbd>j</kbd> <kbd>k</kbd> move
+            </span>
+            <span>
+              <kbd>Enter</kbd> open
+            </span>
+            <span>
+              <kbd>Esc</kbd> close
+            </span>
           </p>
           <p className="timestamps">
             Build: <a href={`https://github.com/capralifecycle/liflig-repo-metrics/commit/${build}`}>{build}</a>
@@ -485,27 +436,52 @@ export const DataList: React.FC<Props> = ({
         footerEl,
       )}
       <SearchBar
+        inputRef={searchInputRef}
         value={state.search}
         onChange={(value) =>
-          dispatch({
-            type: FilterActionType.CHANGE_SEARCH_FILTER,
-            prop: "search",
-            payload: value,
-          })
+          dispatch({ type: FilterActionType.SET_SEARCH, search: value })
         }
         counts={searchCounts}
         groupLabel={state.groupBy === "system" ? "Systems" : "Teams"}
         category={state.searchCategory}
         onCategoryChange={(category) =>
-          dispatch({
-            type: FilterActionType.SET_SEARCH_CATEGORY,
-            prop: "searchCategory",
-            payload: category,
-          })
+          dispatch({ type: FilterActionType.SET_SEARCH_CATEGORY, category })
         }
-      />
-      {search != null && !visibleTeams.some((key) => activeGrouped[key]) && (
-        <p className="search-empty">No matches for “{state.search.trim()}”.</p>
+      >
+        <FilterSummary
+          shown={shownCount}
+          total={data.repos.length}
+          search={summarySearch}
+          teams={
+            allTeamsSelected
+              ? []
+              : chosenTeams.map(
+                  (team): SummaryPart => ({
+                    label: team,
+                    removeLabel: `Remove ${team}`,
+                    onRemove: () =>
+                      setTeams(chosenTeams.filter((it) => it !== team)),
+                  }),
+                )
+          }
+          filters={REPO_FILTERS.filter((filter) => state[filter.key]).map(
+            (filter): SummaryPart => ({
+              label: filter.phrase,
+              removeLabel: `Remove the ${filter.label} filter`,
+              onRemove: createOnCheckHandler(filter.key),
+            }),
+          )}
+          onClearAll={() =>
+            dispatch({ type: FilterActionType.CLEAR_FILTERS })
+          }
+        />
+      </SearchBar>
+      {!visibleTeams.some((key) => activeGrouped[key]) && (
+        <p className="empty-state">
+          {search != null
+            ? `No matches for “${state.search.trim()}”${repoFiltersActive || !allTeamsSelected ? " with the current filters" : ""}.`
+            : "No repos match the current filters."}
+        </p>
       )}
       {visibleTeams.map((groupKey) => {
         const repos = activeGrouped[groupKey]
@@ -513,6 +489,7 @@ export const DataList: React.FC<Props> = ({
         return (
           <React.Fragment key={groupKey}>
             <SectionHeader
+              id={sectionId(groupKey)}
               responsible={groupKey}
               nameRanges={
                 search != null && shows(search.filter, "group")
@@ -524,107 +501,45 @@ export const DataList: React.FC<Props> = ({
               aggregatedAt={data.aggregatedAt}
             />
             <DataGroup
+              labelledBy={sectionId(groupKey)}
               repos={repos}
               sortByRenovateDays={state.sortByRenovateDays}
               search={search}
               selectedRepoId={selectedRepoId ?? undefined}
               onSelectRepo={handleSelectRepo}
-              compact={selectedRepo != null}
             />
           </React.Fragment>
         )
       })}
-      <RepoSidebar repo={selectedRepo} onClose={() => selectRepo(null)} />
+      <RepoSidebar repo={selectedRepo} onClose={closePanel} />
     </>
   )
 }
 
+/** Systems named with this prefix are Liflig's own; the rest are customers'. */
 const LIFLIG_PREFIX = "liflig-"
 
-const SystemToggleGrid: React.FC<{
-  stats: { groupKey: string }[]
-  allTeamsSelected: boolean
-  selectedTeams: string[]
-  onToggle: (key: string) => void
-  onSetTeams: (keys: string[]) => void
-}> = ({ stats, allTeamsSelected, selectedTeams, onToggle, onSetTeams }) => {
-  const lifligSystems = stats
-    .filter((s) => s.groupKey.startsWith(LIFLIG_PREFIX))
-    .sort((a, b) => a.groupKey.localeCompare(b.groupKey))
-  const customerSystems = stats
-    .filter((s) => !s.groupKey.startsWith(LIFLIG_PREFIX))
-    .sort((a, b) => a.groupKey.localeCompare(b.groupKey))
+const sectionId = (groupKey: string) =>
+  `section-${groupKey.replace(/[^\w-]/g, "-")}`
 
-  const lifligKeys = lifligSystems.map((s) => s.groupKey)
-  const customerKeys = customerSystems.map((s) => s.groupKey)
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`
 
-  const allLifligSelected =
-    allTeamsSelected || lifligKeys.every((k) => selectedTeams.includes(k))
-  const allCustomerSelected =
-    allTeamsSelected || customerKeys.every((k) => selectedTeams.includes(k))
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
 
-  const toggleGroup = (groupKeys: string[], allSelected: boolean) => {
-    if (allTeamsSelected) {
-      // From "all", narrow down to just this group
-      onSetTeams(groupKeys)
-    } else if (allSelected) {
-      // Deselect this group
-      onSetTeams(selectedTeams.filter((k) => !groupKeys.includes(k)))
-    } else {
-      // Add this group
-      onSetTeams([...new Set([...selectedTeams, ...groupKeys])])
-    }
-  }
-
-  const renderBtn = (s: { groupKey: string }) => {
-    const isSelected = selectedTeams.includes(s.groupKey)
-    const showAll = allTeamsSelected
-    return (
-      <button
-        type="button"
-        key={s.groupKey}
-        className={`team-btn${showAll || isSelected ? " team-btn-active" : ""}`}
-        onClick={() => onToggle(s.groupKey)}
-      >
-        {s.groupKey}
-      </button>
-    )
-  }
-
-  return (
-    <div className="system-toggle-columns">
-      <div className="system-toggle-column">
-        <button
-          type="button"
-          className={`team-btn system-toggle-group-btn${allLifligSelected ? " team-btn-active" : ""}`}
-          onClick={() => toggleGroup(lifligKeys, allLifligSelected)}
-        >
-          Liflig
-        </button>
-        {lifligSystems.map(renderBtn)}
-      </div>
-      <div className="system-toggle-column">
-        <button
-          type="button"
-          className={`team-btn system-toggle-group-btn${allCustomerSelected ? " team-btn-active" : ""}`}
-          onClick={() => toggleGroup(customerKeys, allCustomerSelected)}
-        >
-          Customer
-        </button>
-        {customerSystems.map(renderBtn)}
-      </div>
-    </div>
-  )
-}
 
 const SectionHeader: React.FC<{
+  id: string
   responsible: string
   /** Spans of the name to highlight as search matches. */
   nameRanges: readonly MatchRange[] | null
   repos: Repo[]
   allRepos: Repo[]
   aggregatedAt: string
-}> = ({ responsible, nameRanges, repos, allRepos, aggregatedAt }) => {
+}> = ({ id, responsible, nameRanges, repos, allRepos, aggregatedAt }) => {
   const updates = sumBy(
     repos,
     (it) =>
@@ -638,21 +553,24 @@ const SectionHeader: React.FC<{
   return (
     <div className="section-header">
       <div className="section-title-row">
-        <h2>
+        <h2 id={id}>
           <Highlight text={responsible} ranges={nameRanges} />
         </h2>
         <CopySummaryButton repos={allRepos} team={responsible} aggregatedAt={aggregatedAt} />
       </div>
       <div className="section-stats">
-        <span className="section-badge">{repos.length} repos</span>
-        <span className={`section-badge ${updates > 0 ? "badge-renovate" : "badge-ok"}`}>
-          {updates} updates
+        <span className="section-badge">{plural(repos.length, "repo", "repos")}</span>
+        <span
+          className={`section-badge ${updates > 0 ? "badge-renovate" : "badge-ok"}`}
+          title="Actionable dependency updates on Renovate's dependency dashboards"
+        >
+          {plural(updates, "update", "updates")}
         </span>
         <span className={`section-badge ${prs > 0 ? "badge-pr" : "badge-ok"}`}>
-          {prs} PRs
+          {plural(prs, "PR", "PRs")}
         </span>
         <span className={`section-badge ${botPrs > 0 ? "badge-pr" : "badge-ok"}`}>
-          {botPrs} bot PR
+          {plural(botPrs, "bot PR", "bot PRs")}
         </span>
       </div>
     </div>
@@ -723,9 +641,25 @@ const CopySummaryButton: React.FC<{
     })
   }
 
+  const label = copied ? "Copied" : `Copy ${team} summary as Markdown`
   return (
-    <button type="button" className="copy-summary-btn" onClick={handleCopy}>
-      {copied ? "Copied!" : "Copy summary"}
+    <button
+      type="button"
+      className="copy-summary-btn"
+      onClick={handleCopy}
+      aria-label={label}
+      title={label}
+    >
+      {copied ? (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      ) : (
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" />
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+      )}
     </button>
   )
 }

@@ -1,12 +1,10 @@
-import type {
-  AikidoSeverity,
-  Repo,
-} from "@liflig/repo-metrics-repo-collector-types"
+import type { Repo } from "@liflig/repo-metrics-repo-collector-types"
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { AikidoIcon, GitHubIcon, PrIcon, RenovateIcon } from "./Icons"
 import { isBotPr } from "./prUtils"
-import { coverageClass } from "./Repo"
+import { aikidoIssueUrl, coverageClass, repoBaseUrl } from "./Repo"
+import { AIKIDO_SEVERITY_ORDER } from "./severity"
 
 /**
  * Repo detail panel shown on the right of the table. Selecting a repo slides
@@ -15,16 +13,6 @@ import { coverageClass } from "./Repo"
  * Rendered into `#detail-panel` inside a flex slot that grows and shrinks with
  * the panel, so the table resizes alongside it rather than sitting underneath.
  */
-
-const AIKIDO_SEVERITY_ORDER: AikidoSeverity[] = [
-  "critical",
-  "high",
-  "medium",
-  "low",
-]
-
-const repoBaseUrl = (repo: Repo) =>
-  `https://github.com/${repo.org}/${repo.name}`
 
 const aikidoRepoUrl = (repoId: number) =>
   `https://app.aikido.dev/repositories/${repoId}`
@@ -35,12 +23,6 @@ function CoverageValue({ percentage }: { percentage: number }) {
       {percentage}%
     </span>
   )
-}
-
-function aikidoIssueUrl(repoId: number | null, groupId: number): string {
-  return repoId != null
-    ? `https://app.aikido.dev/repositories/${repoId}?sidebarIssue=${groupId}`
-    : `https://app.aikido.dev/queue?sidebarIssue=${groupId}`
 }
 
 // Human-readable labels for Aikido issue types. Unknown types fall back to a
@@ -82,14 +64,14 @@ export const RepoSidebar: React.FC<Props> = ({ repo, onClose }) => {
 
   const open = repo != null
 
+  const onKeyDown = React.useEffectEvent((e: KeyboardEvent) => {
+    if (open && e.key === "Escape") onClose()
+  })
   React.useEffect(() => {
-    if (!open) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [open, onClose])
+    const listener = (e: KeyboardEvent) => onKeyDown(e)
+    window.addEventListener("keydown", listener)
+    return () => window.removeEventListener("keydown", listener)
+  }, [])
 
 
   if (target == null) return null

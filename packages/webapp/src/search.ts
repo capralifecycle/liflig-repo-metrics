@@ -43,6 +43,14 @@ export const SEARCH_CATEGORIES: readonly SearchCategory[] = [
   "dependencies",
 ]
 
+/** Categories whose matches are listed under a repo's row, not highlighted in place. */
+export const LISTED_CATEGORIES = [
+  "prs",
+  "botPrs",
+  "vulns",
+  "dependencies",
+] as const
+
 /** Which categories of matches to show: one, or `"all"`. */
 export type CategoryFilter = SearchCategory | "all"
 
@@ -57,8 +65,19 @@ export function parseCategoryFilter(value: string): CategoryFilter {
  * none. A text matches only when every term does.
  */
 export function parseQuery(input: string): string[] | null {
-  const terms = input.toLowerCase().split(/\s+/).filter(Boolean)
+  const terms = lowerCase(input).split(/\s+/).filter(Boolean)
   return terms.length > 0 ? terms : null
+}
+
+/**
+ * Lower-cases each UTF-16 unit on its own, so the result is as long as the
+ * input and match offsets in it hold for the original ("İ" lower-cases to two
+ * units as a whole).
+ */
+function lowerCase(text: string): string {
+  let lower = ""
+  for (let i = 0; i < text.length; i++) lower += text[i].toLowerCase()[0]
+  return lower
 }
 
 /**
@@ -75,7 +94,7 @@ export function matchText(
   terms: readonly string[],
   text: string,
 ): MatchRange[] | null {
-  const lower = text.toLowerCase()
+  const lower = lowerCase(text)
   const ranges: MatchRange[] = []
   for (const term of terms) {
     const found = matchTerm(term, text, lower)
@@ -97,34 +116,46 @@ function matchTerm(
   if (at !== -1) return [[at, at + term.length]]
   const letters = term.replace(/[^\p{L}\p{N}]/gu, "")
   if (letters.length < MIN_TERM_FOR_PIECES) return null
-  return matchPieces(letters, 0, lower, wordStarts(text), 0)
+  return matchPieces(letters, lower, wordStarts(text))
 }
 
+/**
+ * Finds the term as pieces at word starts, in order. Memoised on where it is
+ * in the term and the text, which keeps a term that almost matches many word
+ * starts from backtracking exponentially.
+ */
 function matchPieces(
   term: string,
-  termAt: number,
   lower: string,
   starts: readonly boolean[],
-  from: number,
 ): MatchRange[] | null {
-  if (termAt === term.length) return []
-  for (let i = from; i < lower.length; i++) {
-    if (!starts[i] || lower[i] !== term[termAt]) continue
-    let longest = 0
-    while (
-      termAt + longest < term.length &&
-      lower[i + longest] === term[termAt + longest]
-    ) {
-      longest++
+  const memo = new Map<number, MatchRange[] | null>()
+  const solve = (termAt: number, from: number): MatchRange[] | null => {
+    if (termAt === term.length) return []
+    const key = termAt * (lower.length + 1) + from
+    const known = memo.get(key)
+    if (known !== undefined) return known
+    let found: MatchRange[] | null = null
+    for (let i = from; i < lower.length && found == null; i++) {
+      if (!starts[i] || lower[i] !== term[termAt]) continue
+      let longest = 0
+      while (
+        termAt + longest < term.length &&
+        lower[i + longest] === term[termAt + longest]
+      ) {
+        longest++
+      }
+      for (let len = longest; len >= 1 && found == null; len--) {
+        const isLast = termAt + len === term.length
+        if (len < MIN_PIECE && !isLast) break
+        const rest = solve(termAt + len, i + len)
+        if (rest != null) found = [[i, i + len], ...rest]
+      }
     }
-    for (let len = longest; len >= 1; len--) {
-      const isLast = termAt + len === term.length
-      if (len < MIN_PIECE && !isLast) break
-      const rest = matchPieces(term, termAt + len, lower, starts, i + len)
-      if (rest != null) return [[i, i + len], ...rest]
-    }
+    memo.set(key, found)
+    return found
   }
-  return null
+  return solve(0, 0)
 }
 
 const isAlphanumeric = (c: string) => /[\p{L}\p{N}]/u.test(c)
@@ -173,7 +204,11 @@ function dependenciesOf(repo: Repo): Dependency[] {
   )
 }
 
-/** Searches one repo; `groupName` is its team or system, as grouped in the table. */
+/**
+ * Searches one repo; `groupName` is its team or system, as grouped in the
+ * table. Each name or title is matched on its own, so every term has to match
+ * within the same one.
+ */
 export function searchRepo(
   terms: readonly string[],
   repo: Repo,
@@ -238,6 +273,16 @@ export function hasMatches(
 ): boolean {
   const categories = filter === "all" ? SEARCH_CATEGORIES : [filter]
   return categories.some((category) => countMatches(matches, category) > 0)
+}
+
+/** Whether the repo has matches to list under its row under the given filter. */
+export function hasListedMatches(
+  matches: RepoMatches,
+  filter: CategoryFilter,
+): boolean {
+  return LISTED_CATEGORIES.some(
+    (category) => shows(filter, category) && matches[category].length > 0,
+  )
 }
 
 /** Whether the matches in `category` are shown under the given filter. */

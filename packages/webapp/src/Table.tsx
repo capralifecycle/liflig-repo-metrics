@@ -6,7 +6,9 @@ export interface Column<T> {
   subheader?: string
   subheaderTitle?: string
   width?: string
-  align?: "left" | "right"
+  align?: "left" | "right" | "center"
+  /** Set on the column's header and cells, e.g. to hide it below a width. */
+  className?: string
   render: (value: T, isExpanded: boolean) => React.ReactNode
   sortOn?: (value: T) => string | number | undefined
 }
@@ -26,6 +28,10 @@ interface Props<T extends object> {
    */
   onRowClick?: (item: T) => void
   selectedKey?: string
+  /** Content for a full-width row under an item's row, or null for none. */
+  renderSubRow?: (item: T) => React.ReactNode
+  /** Id of the element naming the table, such as its section heading. */
+  labelledBy?: string
 }
 
 function compareValues<T>(
@@ -63,6 +69,8 @@ function Table<T extends object>({
   rowKey,
   onRowClick,
   selectedKey,
+  renderSubRow,
+  labelledBy,
 }: Props<T>) {
   const selectable = onRowClick != null
   const [sortState, setSortstate] = React.useState<SortState>()
@@ -103,70 +111,116 @@ function Table<T extends object>({
       ? data
       : [...data].sort(compareValues(valueMapperForSorting, sortState.sortAsc))
 
+  const columnCount = columns.length + (rowKey && !selectable ? 1 : 0)
+  const hasSelectedRow =
+    selectedKey != null && data.some((item) => rowKey?.(item) === selectedKey)
+
   return (
-    <table style={{ width: "100%", tableLayout: "fixed" }}>
+    <table
+      style={{ width: "100%", tableLayout: "fixed" }}
+      aria-labelledby={labelledBy}
+    >
       <thead>
         <tr>
           {rowKey && !selectable && <th className="expand-col" />}
-          {columns.map((it) => (
-            <th
-              key={columnKey(it)}
-              style={{
-                width: it.width,
-                textAlign: it.align,
-              }}
-              onClick={() =>
-                it.sortOn ? toggleSortState(columnKey(it)) : undefined
-              }
-              className={it.sortOn ? "clickeableHeader" : undefined}
-            >
-              <div
-                className="column-header-row"
-                style={
-                  it.align === "right"
-                    ? { justifyContent: "flex-end" }
+          {columns.map((it) => {
+            const sorted = sortState?.column === columnKey(it)
+            const label = (
+              <>
+                <span
+                  className="column-header-row"
+                  style={
+                    it.align === "right" || it.align === "center"
+                      ? {
+                          justifyContent:
+                            it.align === "right" ? "flex-end" : "center",
+                        }
+                      : undefined
+                  }
+                >
+                  {it.headerIcon}
+                  {it.header}
+                  {sorted && (
+                    <span aria-hidden="true">
+                      {sortState.sortAsc ? " ▲" : " ▼"}
+                    </span>
+                  )}
+                </span>
+                {it.subheader && (
+                  <span className="column-subheader" title={it.subheaderTitle}>
+                    {it.subheader}
+                  </span>
+                )}
+              </>
+            )
+            return (
+              <th
+                key={columnKey(it)}
+                className={it.className}
+                style={{ width: it.width, textAlign: it.align }}
+                aria-sort={
+                  sorted
+                    ? sortState.sortAsc
+                      ? "ascending"
+                      : "descending"
                     : undefined
                 }
               >
-                {it.headerIcon}
-                {it.header}
-                {sortState?.column === columnKey(it) &&
-                  (sortState.sortAsc ? " ▲" : " ▼")}
-              </div>
-              {it.subheader && (
-                <div className="column-subheader" title={it.subheaderTitle}>
-                  {it.subheader}
-                </div>
-              )}
-            </th>
-          ))}
+                {it.sortOn ? (
+                  <button
+                    type="button"
+                    className="column-sort"
+                    onClick={() => toggleSortState(columnKey(it))}
+                  >
+                    {label}
+                  </button>
+                ) : (
+                  label
+                )}
+              </th>
+            )
+          })}
         </tr>
       </thead>
-      <tbody>
-        {sortedData.map((item, idx) => {
-          const key = rowKey ? rowKey(item) : String(idx)
-          const isSelected = selectable && key === selectedKey
-          const isExpanded = selectable ? false : expandedRows.has(key)
-          const isInteractive = Boolean(rowKey) || selectable
-          return (
+      {sortedData.map((item, idx) => {
+        const key = rowKey ? rowKey(item) : String(idx)
+        // One tab stop per table: the selected row, else the first.
+        const isTabStop = hasSelectedRow ? key === selectedKey : idx === 0
+        const isSelected = selectable && key === selectedKey
+        const isExpanded = selectable ? false : expandedRows.has(key)
+        const isInteractive = Boolean(rowKey) || selectable
+        const subRow = renderSubRow?.(item)
+        const rowClass = isInteractive
+          ? `expandable-row${isSelected ? " selected-row" : ""}`
+          : undefined
+        const activate = () => {
+          if (selectable) onRowClick(item)
+          else toggleRow(key)
+        }
+        const onClick = isInteractive
+          ? (e: React.MouseEvent) => {
+              if ((e.target as HTMLElement).closest("a, button, input")) return
+              activate()
+            }
+          : undefined
+        return (
+          <tbody key={key} className="row-group">
             <tr
-              key={key}
-              className={
-                isInteractive
-                  ? `expandable-row${isSelected ? " selected-row" : ""}`
-                  : undefined
-              }
-              onClick={
+              className={rowClass}
+              data-row-key={isInteractive ? key : undefined}
+              tabIndex={isInteractive ? (isTabStop ? 0 : -1) : undefined}
+              aria-current={isSelected || undefined}
+              onClick={onClick}
+              onKeyDown={
                 isInteractive
                   ? (e) => {
-                      if (
-                        (e.target as HTMLElement).closest("a, button, input")
-                      )
-                        return
-                      if (selectable) {
-                        onRowClick(item)
-                      } else {
-                        toggleRow(key)
+                      if (e.target !== e.currentTarget) return
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault()
+                        activate()
+                      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                        e.preventDefault()
+                        focusSiblingRow(e.currentTarget, e.key === "ArrowDown" ? 1 : -1)
                       }
                     }
                   : undefined
@@ -184,17 +238,33 @@ function Table<T extends object>({
               {columns.map((column) => (
                 <td
                   key={columnKey(column)}
+                  className={column.className}
                   style={column.align ? { textAlign: column.align } : undefined}
                 >
                   {column.render(item, isExpanded)}
                 </td>
               ))}
             </tr>
-          )
-        })}
-      </tbody>
+            {subRow != null && (
+              <tr className={`sub-row ${rowClass ?? ""}`} onClick={onClick}>
+                <td colSpan={columnCount}>{subRow}</td>
+              </tr>
+            )}
+          </tbody>
+        )
+      })}
     </table>
   )
+}
+
+/** Moves focus to the next or previous row of the same table. */
+function focusSiblingRow(row: HTMLElement, step: 1 | -1) {
+  const rows = [
+    ...(row.closest("table")?.querySelectorAll<HTMLElement>(
+      "tr[data-row-key]",
+    ) ?? []),
+  ]
+  rows[rows.indexOf(row) + step]?.focus()
 }
 
 export default Table

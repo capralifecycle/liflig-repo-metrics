@@ -1,9 +1,11 @@
 :root {
   --color-primary: #2d2de2;
   --color-secondary: lightgrey;
+  /* Column dividers: a step quieter than the row lines (--color-secondary). */
+  --color-divider: #e2e2e2;
   --color-background: #f8f8f8;
   --color-foreground: #333333;
-  --color-mute: #8f8f8f;
+  --color-mute: #6b6b6b;
   --color-dark: #888;
   --color-blue-extra-light: #ebeffa;
 
@@ -20,12 +22,24 @@
   --color-aikido-low: #6b7280;
   --color-aikido-zero: #b0b0b0;
 
-  /* Aikido per-severity count breakdown: red/yellow/blue/green + muted ignored */
-  --color-sev-critical: #b3261e;
-  --color-sev-high: #b7791f;
-  --color-sev-medium: #1d4ed8;
-  --color-sev-low: #15803d;
-  --color-sev-ignored: #8f8f8f;
+  /* Aikido severities, hottest to coolest, plus muted ignored. Each passes
+     4.5:1 on its own chip tint (--sev-tint) over both the background and the
+     hovered or selected row (--color-blue-extra-light). */
+  --color-sev-critical: #a51d16;
+  --color-sev-high: #a3380a;
+  --color-sev-medium: #855506;
+  --color-sev-low: #525f72;
+  --color-sev-ignored: #6b6b6b;
+  --sev-tint: 10%;
+  /* Team selector bars. Each pair that touches in a bar (open vs bot PRs,
+     critical + high vs medium + low) is validated for colour-blind
+     separation on this theme's background. */
+  --color-chart-pr: #1d4ed8;
+  --color-chart-bot-pr: #5f88e4;
+  --color-chart-severe: #a51d16;
+  --color-chart-rest: #8f8f8f;
+
+  --shadow-panel: rgba(0, 0, 0, 0.06);
 
   /* Coverage scale */
   --color-coverage-good: #1a7f37;
@@ -48,10 +62,11 @@
 }
 
 [data-theme="dark"] {
-  --color-primary: #7b7bff;
+  --color-primary: #8f8fff;
   --color-background: #1e1e1e;
   --color-foreground: #e0e0e0;
   --color-secondary: #444;
+  --color-divider: #363636;
   --color-mute: #a0a0a0;
   --color-dark: #999;
   --color-blue-extra-light: #2a2a4a;
@@ -67,11 +82,17 @@
   --color-aikido-low: #8b95a5;
   --color-aikido-zero: #666;
 
-  --color-sev-critical: #f08080;
-  --color-sev-high: #e0b050;
-  --color-sev-medium: #7ba0ff;
-  --color-sev-low: #6fdd8b;
+  --color-sev-critical: #ff9a96;
+  --color-sev-high: #f59e5b;
+  --color-sev-medium: #e0b050;
+  --color-sev-low: #a9b6c9;
   --color-sev-ignored: #a0a0a0;
+  --sev-tint: 18%;
+  --color-chart-pr: #8aa8f8;
+  --color-chart-bot-pr: #5a78cc;
+  --color-chart-severe: #ff9a96;
+  --color-chart-rest: #757575;
+  --shadow-panel: rgba(0, 0, 0, 0.45);
 
   --color-coverage-good: #6fdd8b;
   --color-coverage-mid: #f0a050;
