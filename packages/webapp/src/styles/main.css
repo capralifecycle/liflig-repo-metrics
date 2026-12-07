@@ -43,10 +43,16 @@
   gap: 2px;
 }
 
+.topbar-status {
+  margin-right: 8px;
+  font-size: 12px;
+  color: var(--color-mute);
+}
+
 .app-layout {
   --detail-panel-width: max(340px, 40cqw);
-  /* Shared by the detail panel, the table columns and the filter sidebar so
-     they move together. The sidebar collapses on the open timing. */
+  /* Shared by the detail panel and the filter sidebar so they move together.
+     The sidebar collapses on the open timing. */
   --detail-panel-open: 220ms cubic-bezier(0.33, 1, 0.68, 1);
   --detail-panel-close: 180ms cubic-bezier(0.4, 0, 0.2, 1);
   container-type: inline-size;
@@ -130,28 +136,198 @@
   border-top: 1px solid var(--color-secondary);
 }
 
-.sidebar-search {
+
+.main-content {
+  --content-pad-y: 24px;
+  flex: 1;
+  min-width: 0;
+  padding: var(--content-pad-y) 32px;
+  overflow-x: auto;
+}
+
+/* ── Search ── */
+
+/* Pinned to the top of the scrolling table area, edge to edge. Sticky offsets
+   count from inside the area's padding, hence the negative top. */
+.search-bar {
+  position: sticky;
+  top: calc(-1 * var(--content-pad-y));
+  z-index: 3;
+  margin: calc(-1 * var(--content-pad-y)) -32px 0;
+  padding: 16px 32px 12px;
+  border-bottom: 1px solid var(--color-secondary);
+  background: var(--color-background);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.search-field {
+  position: relative;
+  width: 380px;
+  max-width: 100%;
+}
+
+.search-field > svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-mute);
+  pointer-events: none;
+}
+
+.search-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 6px 10px;
+  padding: 7px 32px 7px 34px;
   border: 1px solid var(--color-secondary);
   border-radius: 6px;
   background: var(--color-background);
   color: var(--color-foreground);
-  font-size: 13px;
+  font-size: 14px;
 }
 
-.sidebar-search:focus {
+/* Replaced by .search-clear, which stays visible and grey. */
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  padding: 5px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--color-mute);
+}
+
+.search-clear:hover {
+  background: var(--color-detail-bg);
+}
+
+.search-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-input:focus ~ .search-kbd {
+  display: none;
+}
+
+.search-input:focus {
   outline: 2px solid var(--color-primary);
   outline-offset: -1px;
   border-color: transparent;
 }
 
-.main-content {
-  flex: 1;
-  min-width: 0;
-  padding: 24px 32px;
-  overflow-x: auto;
+.search-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.search-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--color-detail-bg);
+  color: var(--color-mute);
+  font-size: 12px;
+}
+
+.search-category:hover {
+  color: var(--color-foreground);
+}
+
+.search-category--active {
+  border-color: var(--color-primary);
+  background: var(--color-blue-extra-light);
+  color: var(--color-foreground);
+}
+
+.search-category:disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.search-category-count {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The sentence under the search stating what the table shows. */
+.filter-summary {
+  flex-basis: 100%;
+  max-height: 6.5em;
+  overflow-y: auto;
+  margin: 0;
+  color: var(--color-mute);
+  font-size: 13px;
+  line-height: 26px;
+}
+
+.filter-summary b {
+  color: var(--color-foreground);
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  margin: 0 2px;
+  overflow-wrap: anywhere;
+  padding: 0 2px 0 8px;
+  border-radius: 999px;
+  background: var(--color-blue-extra-light);
+  color: var(--color-foreground);
+  line-height: 22px;
+}
+
+.filter-chip-remove {
+  display: flex;
+  flex-shrink: 0;
+  padding: 7px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-mute);
+}
+
+.filter-chip-remove:hover {
+  background: var(--color-secondary);
+  color: var(--color-foreground);
+}
+
+.filter-summary-clear {
+  margin-left: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font-size: 13px;
+}
+
+.filter-summary-clear:hover {
+  background: none;
+  text-decoration: underline;
+}
+
+.empty-state {
+  margin-top: 2.5rem;
+  color: var(--color-mute);
 }
 
 /* ── Tables ── */
@@ -169,33 +345,58 @@ th {
   vertical-align: top;
 }
 
-/* Safety net for the compact (detail-panel-open) layout: if a header is still
-   wider than its squeezed column on a narrow viewport, clip it at the cell
-   edge instead of letting it overlap the next column. */
+/* Clip a header wider than its column instead of overlapping the next one. */
 .repo-metrics-table-wrap th {
   overflow: hidden;
 }
 
-.repo-metrics-table-wrap th,
-.repo-metrics-table-wrap td {
-  transition:
-    width var(--detail-panel-close),
-    padding var(--detail-panel-close);
-}
-
-/* Tighten cell padding in the squeezed layout to give the columns room. */
-.repo-metrics-table-wrap.compact th,
-.repo-metrics-table-wrap.compact td {
-  padding-left: 8px;
-  padding-right: 8px;
-  transition:
-    width var(--detail-panel-open),
-    padding var(--detail-panel-open);
+/* Headers stay in view below the search bar while a section scrolls.
+   Collapsed table borders don't follow sticky cells, so the rule under them
+   is drawn as a shadow. */
+.repo-metrics-table-wrap thead th {
+  position: sticky;
+  top: calc(var(--search-bar-height, 0px) - var(--content-pad-y));
+  z-index: 1;
+  border-bottom: none;
+  background: var(--color-background);
+  box-shadow: inset 0 -2px 0 var(--color-secondary);
 }
 
 /* Keep the repo name on one line (ellipsis) so a row never grows to two lines
    from a long name wrapping, including while the table resizes with the
    detail panel. */
+/* The count columns size themselves against the table's width (cqw). */
+.repo-metrics-table-wrap {
+  container-type: inline-size;
+}
+
+/* As the table narrows, the count columns go one by one so the repo name, the
+   most important column, stays. Each step is where the remaining columns no
+   longer fit beside a readable name. */
+@container (width < 680px) {
+  .repo-metrics-table-wrap .col-coverage {
+    display: none;
+  }
+}
+
+@container (width < 560px) {
+  .repo-metrics-table-wrap .col-bot-prs {
+    display: none;
+  }
+}
+
+@container (width < 460px) {
+  .repo-metrics-table-wrap .col-prs {
+    display: none;
+  }
+}
+
+@container (width < 390px) {
+  .repo-metrics-table-wrap .col-vulns {
+    display: none;
+  }
+}
+
 .repo-metrics-table-wrap .repo-link {
   display: block;
   white-space: nowrap;
@@ -212,8 +413,40 @@ table tr:hover td {
   background-color: var(--color-blue-extra-light);
 }
 
-.clickeableHeader {
-  cursor: pointer;
+/* Muted rules between columns. Header cells draw theirs as a shadow, like
+   their bottom rule, because they are sticky. */
+.repo-metrics-table-wrap td + td {
+  border-left: 1px solid var(--color-divider);
+}
+
+.repo-metrics-table-wrap thead th + th {
+  box-shadow:
+    inset 1px 0 0 var(--color-divider),
+    inset 0 -2px 0 var(--color-secondary);
+}
+
+/* A repo's row and its search-match row read as one. */
+.row-group:hover td {
+  background-color: var(--color-blue-extra-light);
+}
+
+.row-group:has(.sub-row) > tr:first-child td {
+  border-bottom: none;
+}
+
+.sub-row td {
+  padding-top: 0;
+}
+
+.expandable-row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* Keeps a row that j/k scrolls into view clear of the sticky bar and headers. */
+tr[data-row-key] {
+  scroll-margin-top: calc(var(--search-bar-height, 0px) + 64px);
+  scroll-margin-bottom: 16px;
 }
 
 .expand-col {
@@ -266,6 +499,7 @@ table tr:hover td {
 }
 
 .column-subheader {
+  display: block;
   font-size: 11px;
   font-weight: 400;
   color: var(--color-mute);
@@ -274,6 +508,46 @@ table tr:hover td {
 th,
 td {
   padding: 6px 12px;
+}
+
+.column-sort {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+}
+
+.column-sort:hover {
+  background: none;
+  color: var(--color-primary);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  padding: 0 4px;
+  border: 1px solid var(--color-secondary);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--color-mute);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 mark {
@@ -285,6 +559,7 @@ mark {
 
 [data-theme="dark"] mark {
   background-color: #665d20;
+  color: #f5f5f5;
 }
 
 a {
@@ -316,96 +591,17 @@ h2 {
 
 /* ── Renovate ── */
 
-.renovate-ok,
-.renovate-ok a.renovate-dashboard-link {
-  color: var(--color-ok);
-}
-
-.renovate-old,
-.renovate-old a.renovate-dashboard-link,
-.renovate-missing {
+.renovate-old {
   color: var(--color-danger);
 }
 
-.renovate-logs-link {
-  color: var(--color-dark);
-  visibility: hidden;
-}
-
-td:hover .renovate-logs-link {
-  visibility: visible;
-}
-
-* + .renovate-logs-link {
-  margin-inline-start: 1rem;
-}
-
-/* ── Aikido counts ── */
-
-.aikido-counts {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.aikido-sep {
-  color: var(--color-secondary);
-}
-
 /* ── Empty / missing states ── */
-
-.state-ok {
-  color: var(--color-ok);
-}
 
 .state-missing {
   color: var(--color-danger);
 }
 
-/* ── Detail panels (expanded lists for PRs, updates, vulnerabilities) ── */
-
-.detail-list {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.detail-item {
-  font-size: 13px;
-  line-height: 1.3;
-  padding: 3px 8px;
-  border-radius: 4px;
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.detail-item:nth-child(odd) {
-  background: var(--color-detail-bg);
-}
-
-.detail-index {
-  color: var(--color-mute);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  min-width: 18px;
-  text-align: right;
-  flex-shrink: 0;
-  padding-right: 6px;
-  border-right: 1px solid var(--color-secondary);
-  margin-right: 2px;
-}
-
-.detail-item a {
-  font-weight: 500;
-}
-
-.detail-item-muted {
-  color: var(--color-mute);
-}
+/* ── Severity and meta text ── */
 
 .detail-meta {
   color: var(--color-mute);
@@ -425,40 +621,108 @@ td:hover .renovate-logs-link {
 .severity-medium { color: var(--color-sev-medium); }
 .severity-low { color: var(--color-sev-low); }
 
-/* Aikido per-severity count breakdown */
-.aikido-counts {
-  display: inline-flex;
-  gap: 6px;
+/* Vulns column: per-severity counts in fixed slots. */
+.sev-counts {
+  display: inline-grid;
+  grid-template-columns: repeat(4, minmax(28px, auto)) minmax(40px, auto);
+  gap: 4px;
+  justify-items: end;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 18px;
 }
-.aikido-counts .sev-c { color: var(--color-sev-critical); }
-.aikido-counts .sev-h { color: var(--color-sev-high); }
-.aikido-counts .sev-m { color: var(--color-sev-medium); }
-.aikido-counts .sev-l { color: var(--color-sev-low); }
-.aikido-counts .sev-i { color: var(--color-sev-ignored); }
 
-/* Aikido project links in detail mode */
-.aikido-project-list {
+.sev-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+}
+
+.sev-letter {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.sev-chip-critical {
+  color: var(--color-sev-critical);
+  background: color-mix(in srgb, var(--color-sev-critical) var(--sev-tint), transparent);
+}
+
+.sev-chip-high {
+  color: var(--color-sev-high);
+  background: color-mix(in srgb, var(--color-sev-high) var(--sev-tint), transparent);
+}
+
+.sev-chip-medium {
+  color: var(--color-sev-medium);
+  background: color-mix(in srgb, var(--color-sev-medium) var(--sev-tint), transparent);
+}
+
+.sev-chip-low {
+  color: var(--color-sev-low);
+  background: color-mix(in srgb, var(--color-sev-low) var(--sev-tint), transparent);
+}
+
+.sev-chip-ignored {
+  color: var(--color-sev-ignored);
+  font-weight: 500;
+}
+
+/* ── Search matches under a repo row ── */
+
+.search-matches {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+
+.search-matches dt {
+  padding-top: 1px;
+  color: var(--color-mute);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.search-matches dd {
+  margin: 0;
+}
+
+.search-matches ul {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
-.aikido-project-item {
-  font-size: 13px;
-  padding: 3px 8px;
-  border-radius: 4px;
+.search-matches li {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px 8px;
 }
 
-.aikido-project-item:nth-child(odd) {
-  background: var(--color-detail-bg);
+.search-match-meta {
+  color: var(--color-mute);
+  font-size: 12px;
+}
+
+.search-match-muted {
+  color: var(--color-mute);
+}
+
+.search-match-severity {
+  min-width: 52px;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 /* ── Buttons ── */
@@ -534,31 +798,16 @@ button:hover {
 }
 
 .copy-summary-btn {
-  font-size: 12px;
-  padding: 3px 10px;
-}
-
-/* ── TODO toggle ── */
-
-.todo-btn {
-  width: 100%;
-  padding: 8px 12px;
+  display: flex;
+  padding: 4px;
+  border: none;
   border-radius: 6px;
-  background: var(--color-detail-bg);
-  border: 2px solid transparent;
+  background: none;
   color: var(--color-mute);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
 }
 
-.todo-btn:hover {
-  color: var(--color-foreground);
-}
-
-.todo-btn-active {
-  border-color: var(--color-primary);
+.copy-summary-btn:hover {
+  background-color: var(--color-secondary);
   color: var(--color-foreground);
 }
 
@@ -584,12 +833,34 @@ button:hover {
 .sidebar-checkbox {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 0;
+  gap: 8px;
+  margin: 0 -8px;
+  padding: 5px 8px;
+  border-radius: 6px;
   font-size: 13px;
   cursor: pointer;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.sidebar-checkbox:hover {
+  background: var(--color-blue-extra-light);
+}
+
+.sidebar-checkbox--checked {
+  background: var(--color-detail-bg);
+  font-weight: 600;
+}
+
+.sidebar-checkbox-label {
+  flex: 1;
+}
+
+.sidebar-checkbox-count {
+  color: var(--color-mute);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .sidebar-checkbox input[type="checkbox"] {
@@ -597,36 +868,186 @@ button:hover {
   cursor: pointer;
 }
 
-/* ── Summary table ── */
+/* ── Team selector ── */
 
-.summary-table {
+.team-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.team-selector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.team-selector-head .filter-group-label {
+  margin-bottom: 0;
+}
+
+.team-selector-all {
+  padding: 2px 10px;
+  border: 1px solid var(--color-secondary);
+  border-radius: 999px;
+  background: none;
+  color: var(--color-mute);
   font-size: 12px;
-  border: none;
 }
 
-.summary-table th,
-.summary-table td {
-  padding: 2px 6px;
-  border: none;
+.team-selector-all--active {
+  border-color: var(--color-primary);
+  background: var(--color-blue-extra-light);
+  color: var(--color-primary);
 }
 
-.summary-table th {
-  border-bottom: 1px solid var(--color-secondary);
+.team-selector-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.team-selector-section + .team-selector-section {
+  margin-top: 6px;
+}
+
+.team-selector-section-label {
+  align-self: flex-start;
+  margin: 4px 0 2px;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--color-mute);
+  font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.team-selector-section-label--active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.team-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+}
+
+.team-row:hover {
+  background: var(--color-blue-extra-light);
+}
+
+.team-row--selected {
+  background: var(--color-blue-extra-light);
+  box-shadow: inset 3px 0 0 var(--color-primary);
+}
+
+/* Unselected teams fade their bars, not their text, which keeps its contrast. */
+.team-row--dimmed .team-bar {
+  opacity: 0.35;
+}
+
+.team-row--dimmed .team-row-name {
+  color: var(--color-mute);
+  font-weight: 500;
+}
+
+.team-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.team-row-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-row-repos {
+  flex-shrink: 0;
   color: var(--color-mute);
   font-size: 11px;
 }
 
-.summary-table td:nth-child(n+2) {
+.team-row-metrics {
+  display: grid;
+  grid-template-columns: 34px 30px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 6px;
+  font-size: 11px;
+}
+
+.team-row-label {
+  color: var(--color-mute);
+}
+
+.team-row-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.summary-table tbody tr:nth-child(even) td {
-  background-color: rgba(0, 0, 0, 0.04);
+/* Bars start square at their baseline and round at the data end, with a 2px
+   gap between touching segments. */
+.team-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
 }
 
-[data-theme="dark"] .summary-table tbody tr:nth-child(even) td {
-  background-color: rgba(255, 255, 255, 0.05);
+.team-bar > :last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.team-bar-pr {
+  background: var(--color-chart-pr);
+}
+
+.team-bar-bot-pr {
+  background: var(--color-chart-bot-pr);
+}
+
+.team-bar-severe {
+  background: var(--color-chart-severe);
+}
+
+.team-bar-rest {
+  background: var(--color-chart-rest);
+}
+
+.team-selector-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  color: var(--color-mute);
+  font-size: 11px;
+}
+
+.team-selector-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.team-bar-swatch {
+  width: 10px;
+  height: 6px;
+  border-radius: 0 3px 3px 0;
 }
 
 .team-grid {
@@ -656,25 +1077,6 @@ button:hover {
   border-color: var(--color-mute);
   color: var(--color-foreground);
   font-weight: 500;
-}
-
-.system-toggle-columns {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.system-toggle-column {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.system-toggle-group-btn {
-  font-weight: 600;
-  text-transform: uppercase;
-  font-size: 11px;
-  letter-spacing: 0.5px;
 }
 
 .global-stats {
@@ -713,18 +1115,18 @@ button:hover {
   margin: 0;
 }
 
-/* ── Table wrapper ── */
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
 
-.repo-metrics-table-wrap {
-  overflow-x: auto;
+.shortcuts > span {
+  white-space: nowrap;
 }
 
 /* ── Renovate days warning ── */
-
-.renovate-days {
-  font-size: 12px;
-  margin-bottom: 2px;
-}
 
 /* ── Test coverage ── */
 
@@ -753,6 +1155,8 @@ button:hover {
 /* One width transition both slides the panel, which hangs off this slot's left
    edge, and resizes the table, so the two cannot drift apart. */
 .detail-panel {
+  position: relative;
+  z-index: 4;
   flex: none;
   width: 0;
   transition: width var(--detail-panel-close);
@@ -774,7 +1178,7 @@ button:hover {
   overflow-y: auto;
   background: var(--color-background);
   border-left: 1px solid var(--color-secondary);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.06);
+  box-shadow: -8px 0 24px var(--shadow-panel);
   padding: 16px 24px 32px;
   display: flex;
   flex-direction: column;
@@ -1003,17 +1407,18 @@ button:hover {
   padding-left: 10px;
 }
 
-/* PRs: human = green (active), bot = muted grey. Humans are sorted on top. */
+/* PRs: human = green, bot = Renovate blue. Both are work to act on; humans
+   are sorted on top. */
 .repo-sidebar-table--pr tbody tr td:first-child {
   box-shadow: inset 3px 0 0 var(--color-badge-pr-fg);
 }
 
 .repo-sidebar-row-bot td {
-  background: var(--color-detail-bg);
+  background: color-mix(in srgb, var(--color-badge-renovate-fg) 6%, transparent);
 }
 
 .repo-sidebar-table--pr tbody tr.repo-sidebar-row-bot td:first-child {
-  box-shadow: inset 3px 0 0 var(--color-mute);
+  box-shadow: inset 3px 0 0 var(--color-badge-renovate-fg);
 }
 
 /* Vulnerabilities: accent by severity, matching the main-table Vulns counts. */
@@ -1030,19 +1435,14 @@ button:hover {
   box-shadow: inset 3px 0 0 var(--color-sev-low);
 }
 
-.repo-sidebar-row-bot a,
-.repo-sidebar-row-bot .repo-sidebar-author {
-  color: var(--color-mute);
-}
-
 .repo-sidebar-bot-tag {
   display: inline-block;
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: var(--color-mute);
-  background: var(--color-secondary);
+  color: var(--color-badge-renovate-fg);
+  background: var(--color-badge-renovate-bg);
   border-radius: 3px;
   padding: 1px 5px;
   margin-right: 6px;

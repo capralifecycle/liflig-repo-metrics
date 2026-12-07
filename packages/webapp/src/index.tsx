@@ -42,12 +42,16 @@ const Root = () => {
       <header className="topbar">
         <a href="/" className="topbar-title">Repo Metrics</a>
         <div className="topbar-actions">
+          <span id="topbar-status" className="topbar-status" />
           <GitHubLink />
           <ThemeToggle />
         </div>
       </header>
       <div className="app-layout">
-        <aside className={`sidebar${sidebarCollapsed ? " sidebar--collapsed" : ""}`}>
+        <aside
+          className={`sidebar${sidebarCollapsed ? " sidebar--collapsed" : ""}`}
+          aria-label="Filters"
+        >
           <button
             type="button"
             className="sidebar-toggle"

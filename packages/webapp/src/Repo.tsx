@@ -4,154 +4,104 @@ import type {
   Repo,
 } from "@liflig/repo-metrics-repo-collector-types"
 import { Highlight } from "./Highlight"
-import { AikidoIcon, GitHubIcon, PrIcon } from "./Icons"
-import { PrColumnDetails } from "./PrColumnDetails"
+import { AikidoIcon, GitHubIcon, PrIcon, RenovateIcon } from "./Icons"
 import { isBotPr } from "./prUtils"
+import { type CategoryFilter, type RepoMatches, shows } from "./search"
+import { severityCounts, severitySortKey } from "./severity"
 import type { Column } from "./Table"
 
-export const repoColumns = (props: {
-  filterRepoName: string
-  filterUpdateName: string
-  filterVulName: string
-  /**
-   * Column widths for while the detail panel is open and the table is
-   * squeezed to ~60% width.
-   */
-  compact?: boolean
-}): Column<Repo>[] => {
-  const {
-    filterRepoName,
-    filterUpdateName,
-    filterVulName,
-    compact = false,
-  } = props
-  const columns: Column<Repo>[] = [
+/** An active search: each repo's matches and which categories to list. */
+export interface RepoSearch {
+  matches: ReadonlyMap<string, RepoMatches>
+  filter: CategoryFilter
+}
+
+const humanPrCount = (repo: Repo) =>
+  repo.metrics.github.prs.filter((it) => !isBotPr(it)).length
+const botPrCount = (repo: Repo) =>
+  repo.metrics.github.prs.filter((it) => isBotPr(it)).length
+
+const Count = ({ n }: { n: number }) => (n > 0 ? <b>{n}</b> : null)
+
+/**
+ * The repo table's columns. Each count column takes a share of the table's
+ * width, kept between a floor that fits its content and a ceiling (cell
+ * padding comes on top); the repo name takes the rest as the side panels open
+ * and close.
+ */
+export const repoColumns = (search: RepoSearch | null): Column<Repo>[] => {
+  const nameRanges = (repo: Repo) =>
+    search != null && shows(search.filter, "repos")
+      ? (search.matches.get(repo.id)?.repos ?? null)
+      : null
+
+  return [
     {
       header: "Repo",
       headerIcon: <GitHubIcon />,
-      width: compact ? "36%" : "18%",
-      sortOn: (repo) => {
-        return repo.name.toLowerCase()
-      },
-      render: (repo, _isExpanded) => {
-        return (
-          <span className="repo-link" title={repo.name}>
-            <span className="repo-name"><Highlight text={repo.name} search={filterRepoName} /></span>
+      sortOn: (repo) => repo.name.toLowerCase(),
+      render: (repo) => (
+        <span className="repo-link" title={repo.name}>
+          <span className="repo-name">
+            <Highlight text={repo.name} ranges={nameRanges(repo)} />
           </span>
-        )
-      },
+        </span>
+      ),
     },
     {
       header: "PR",
+      className: "col-prs",
       subheader: "GitHub",
       headerIcon: <PrIcon />,
-      width: compact ? "13%" : "22%",
-      align: "right",
-      sortOn: (repo) =>
-        repo.metrics.github.prs.filter((it) => !isBotPr(it)).length,
-      render: (repo, _isExpanded) => {
-        return (
-          <PrColumnDetails
-            prs={repo.metrics.github.prs.filter((it) => !isBotPr(it))}
-            repoBaseUrl={repoBaseUrl(repo)}
-            filterUpdateName={filterUpdateName}
-          />
-        )
-      },
+      width: "clamp(48px, 9cqw, 120px)",
+      align: "center",
+      sortOn: humanPrCount,
+      render: (repo) => <Count n={humanPrCount(repo)} />,
     },
     {
       header: "Bot PR",
+      className: "col-bot-prs",
       subheader: "GitHub",
-      headerIcon: <PrIcon />,
-      width: compact ? "15%" : "18%",
-      align: "right",
-      sortOn: (repo) =>
-        repo.metrics.github.prs.filter((it) => isBotPr(it)).length,
-      render: (repo, _isExpanded) => {
-        return (
-          <PrColumnDetails
-            prs={repo.metrics.github.prs.filter((it) => isBotPr(it))}
-            repoBaseUrl={repoBaseUrl(repo)}
-            filterUpdateName={filterUpdateName}
-          />
-        )
-      },
+      headerIcon: <RenovateIcon />,
+      width: "clamp(72px, 10cqw, 130px)",
+      align: "center",
+      sortOn: botPrCount,
+      render: (repo) => <Count n={botPrCount(repo)} />,
     },
     {
       header: "Vulns",
+      className: "col-vulns",
       subheader: "Aikido",
       headerIcon: <AikidoIcon />,
-      width: compact ? "17%" : "9%",
-      align: "right",
-      sortOn: (repo) => aikidoSortValue(repo.metrics.aikido.issues),
-      render: (repo, _isExpanded) => {
+      width: "clamp(172px, 22cqw, 280px)",
+      align: "center",
+      sortOn: (repo) => severitySortKey(repo.metrics.aikido.issues),
+      render: (repo) => {
         const aikido = repo.metrics.aikido
         if (!aikido.enabled) {
-          return <span className="state-missing" title="No data">—</span>
+          return (
+            <span className="state-missing" title="Not onboarded in Aikido">
+              —
+            </span>
+          )
         }
-        if (aikido.issues.length === 0 && aikido.ignoredCount === 0) {
-          return null
-        }
-
-        const summary = (
+        return (
           <AikidoSeverityCounts
             issues={aikido.issues}
             ignoredCount={aikido.ignoredCount}
           />
         )
-
-        const hasVulSearch = filterVulName !== ""
-        const matchingIssues = hasVulSearch
-          ? aikido.issues.filter((i) =>
-              i.title.toLowerCase().includes(filterVulName.toLowerCase()),
-            )
-          : []
-        const showDetails = matchingIssues.length > 0
-        if (!showDetails) {
-          return summary
-        }
-
-        const listed = matchingIssues
-        const sorted = [...listed].sort(
-          (a, b) =>
-            AIKIDO_SEVERITY_ORDER.indexOf(a.severity) -
-              AIKIDO_SEVERITY_ORDER.indexOf(b.severity) ||
-            a.title.localeCompare(b.title),
-        )
-        return (
-          <>
-            {summary}
-            <ul className="detail-list">
-              {sorted.map((issue, idx) => (
-                <li key={idx} className="detail-item">
-                  <span className="detail-index">{idx + 1}</span>
-                  <a
-                    href={aikidoIssueUrl(aikido.repoId, issue.groupId)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Highlight text={issue.title} search={filterVulName} />
-                  </a>
-                  <span
-                    className={`detail-severity severity-${issue.severity}`}
-                  >
-                    {issue.severity}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )
       },
     },
     {
       header: "Coverage",
+      className: "col-coverage",
       subheader: "Aikido",
       headerIcon: <AikidoIcon />,
-      width: compact ? "19%" : "4%",
-      align: "right",
+      width: "clamp(92px, 11cqw, 140px)",
+      align: "center",
       sortOn: (repo) => repo.metrics.coverage?.percentage,
-      render: (repo, _isExpanded) => {
+      render: (repo) => {
         const coverage = repo.metrics.coverage
         return coverage ? (
           <span
@@ -160,25 +110,18 @@ export const repoColumns = (props: {
             {coverage.percentage}
           </span>
         ) : (
-          <span className="coverage-missing">missing</span>
+          <span className="coverage-missing" title="No coverage uploaded">
+            —
+          </span>
         )
       },
     },
   ]
-
-  return columns
 }
-
-const AIKIDO_SEVERITY_ORDER: AikidoSeverity[] = [
-  "critical",
-  "high",
-  "medium",
-  "low",
-]
 
 // Deep link to an issue group in the Aikido dashboard. Prefer the repo-scoped
 // view (opens the issue in the repo's detail page); fall back to the queue.
-function aikidoIssueUrl(repoId: number | null, groupId: number): string {
+export function aikidoIssueUrl(repoId: number | null, groupId: number): string {
   return repoId != null
     ? `https://app.aikido.dev/repositories/${repoId}?sidebarIssue=${groupId}`
     : `https://app.aikido.dev/queue?sidebarIssue=${groupId}`
@@ -186,36 +129,17 @@ function aikidoIssueUrl(repoId: number | null, groupId: number): string {
 
 type AikidoIssue = Metrics["aikido"]["issues"][number]
 
-function aikidoSeverityBuckets(issues: AikidoIssue[]): Record<AikidoSeverity, number> {
-  const counts: Record<AikidoSeverity, number> = {
-    critical: 0,
-    high: 0,
-    medium: 0,
-    low: 0,
-  }
-  for (const issue of issues) counts[issue.severity]++
-  return counts
-}
-
-// Severity-weighted sort key so critical-heavy repos rank above low-severity ones.
-function aikidoSortValue(issues: AikidoIssue[]): number {
-  const c = aikidoSeverityBuckets(issues)
-  return c.critical * 1000 + c.high * 100 + c.medium * 10 + c.low
-}
-
-const AIKIDO_COUNT_META: {
-  key: AikidoSeverity
-  cls: string
-  label: string
-}[] = [
-  { key: "critical", cls: "sev-c", label: "Critical" },
-  { key: "high", cls: "sev-h", label: "High" },
-  { key: "medium", cls: "sev-m", label: "Medium" },
-  { key: "low", cls: "sev-l", label: "Low" },
+const SEVERITY_SLOTS: { key: AikidoSeverity; letter: string }[] = [
+  { key: "critical", letter: "C" },
+  { key: "high", letter: "H" },
+  { key: "medium", letter: "M" },
+  { key: "low", letter: "L" },
 ]
 
-// Colorized per-severity counts (critical/high/medium/low) plus a muted count
-// of ignored issues, mirroring how Aikido presents a repo's issues.
+/**
+ * Per-severity counts in fixed slots (critical, high, medium, low, then
+ * ignored), so they line up down the column; a slot with nothing stays blank.
+ */
 function AikidoSeverityCounts({
   issues,
   ignoredCount,
@@ -223,24 +147,48 @@ function AikidoSeverityCounts({
   issues: AikidoIssue[]
   ignoredCount: number
 }) {
-  const counts = aikidoSeverityBuckets(issues)
+  const counts = severityCounts(issues)
   return (
-    <span className="aikido-counts">
-      {AIKIDO_COUNT_META.map((meta) =>
-        counts[meta.key] > 0 ? (
-          <span key={meta.key} className={meta.cls} title={meta.label}>
-            {counts[meta.key]}
-          </span>
-        ) : null,
-      )}
-      {ignoredCount > 0 && (
-        <span className="sev-i" title="Ignorert">
-          {ignoredCount}
+    <span className="sev-counts">
+      {SEVERITY_SLOTS.map(({ key, letter }) => (
+        <span key={key} className="sev-slot">
+          {counts[key] > 0 && (
+            <span
+              className={`sev-chip sev-chip-${key}`}
+              title={`${counts[key]} ${key}`}
+            >
+              <span className="sev-letter" aria-hidden="true">
+                {letter}
+              </span>
+              {counts[key]}
+              <span className="visually-hidden"> {key}</span>
+            </span>
+          )}
         </span>
-      )}
+      ))}
+      <span className="sev-slot">
+        {ignoredCount > 0 && (
+          <span
+            className="sev-chip sev-chip-ignored"
+            title={`${ignoredCount} ignored`}
+          >
+            <EyeOffIcon />
+            {ignoredCount}
+            <span className="visually-hidden"> ignored</span>
+          </span>
+        )}
+      </span>
     </span>
   )
 }
+
+const EyeOffIcon = () => (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+    <line x1="1" y1="1" x2="23" y2="23" />
+  </svg>
+)
 
 export function isActionableRepo(repo: Metrics): boolean {
   return (
@@ -256,5 +204,5 @@ export function coverageClass(percentage: number): string {
   return "coverage-low"
 }
 
-const repoBaseUrl = (repo: Repo) =>
+export const repoBaseUrl = (repo: Repo) =>
   `https://github.com/${repo.org}/${repo.name}`

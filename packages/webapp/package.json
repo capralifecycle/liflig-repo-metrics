@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "bun run dev.ts",
+    "test": "bun test",
     "build": "tsc -noEmit && bun run build.ts"
   },
   "devDependencies": {
