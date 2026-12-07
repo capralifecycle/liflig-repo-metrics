@@ -1,9 +1,11 @@
+import * as React from "react"
 import { createRoot } from "react-dom/client"
 
 import "./styles/variables.css"
 import "./styles/main.css"
 
 import App from "./App"
+import { selectedRepoNameFromUrl } from "./DataList"
 import { ThemeProvider } from "./ThemeContext"
 import { ThemeToggle } from "./ThemeToggle"
 
@@ -21,27 +23,58 @@ const GitHubLink = () => (
   </a>
 )
 
-const Root = () => (
-  <ThemeProvider>
-    <header className="topbar">
-      <a href="/" className="topbar-title">Repo Metrics</a>
-      <div className="topbar-actions">
-        <GitHubLink />
-        <ThemeToggle />
-      </div>
-    </header>
-    <div className="app-layout">
-      <aside className="sidebar">
-        <div className="sidebar-content" id="sidebar-filters" />
-        <div id="sidebar-footer" className="sidebar-footer" />
-      </aside>
-      <main className="main-content">
-        <App />
-      </main>
-      <div id="detail-panel" className="detail-panel" />
-    </div>
-  </ThemeProvider>
+const ChevronsLeftIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="11 17 6 12 11 7" />
+    <polyline points="18 17 13 12 18 7" />
+  </svg>
 )
+
+const Root = () => {
+  // A deep-linked repo opens the detail panel, which collapses the sidebar.
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(
+    () => selectedRepoNameFromUrl() != null,
+  )
+  const toggleLabel = sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+
+  return (
+    <ThemeProvider>
+      <header className="topbar">
+        <a href="/" className="topbar-title">Repo Metrics</a>
+        <div className="topbar-actions">
+          <GitHubLink />
+          <ThemeToggle />
+        </div>
+      </header>
+      <div className="app-layout">
+        <aside className={`sidebar${sidebarCollapsed ? " sidebar--collapsed" : ""}`}>
+          <button
+            type="button"
+            className="sidebar-toggle"
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+            aria-label={toggleLabel}
+            title={toggleLabel}
+            aria-expanded={!sidebarCollapsed}
+            aria-controls="sidebar-body"
+          >
+            <ChevronsLeftIcon />
+          </button>
+          <div id="sidebar-body" className="sidebar-body" inert={sidebarCollapsed}>
+            <div className="sidebar-content" id="sidebar-filters" />
+            <div id="sidebar-footer" className="sidebar-footer" />
+          </div>
+        </aside>
+        <main className="main-content">
+          <App
+            sidebarCollapsed={sidebarCollapsed}
+            onSidebarCollapsedChange={setSidebarCollapsed}
+          />
+        </main>
+        <div id="detail-panel" className="detail-panel-slot" />
+      </div>
+    </ThemeProvider>
+  )
+}
 
 const container = document.getElementById("root") as Element
 const root = createRoot(container)

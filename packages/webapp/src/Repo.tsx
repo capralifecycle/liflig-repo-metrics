@@ -14,9 +14,8 @@ export const repoColumns = (props: {
   filterUpdateName: string
   filterVulName: string
   /**
-   * Compact layout used while the detail sidebar is open and the table is
-   * squeezed to ~60% width: wider columns, no header icons, and a shorter
-   * coverage header.
+   * Column widths for while the detail panel is open and the table is
+   * squeezed to ~60% width.
    */
   compact?: boolean
 }): Column<Repo>[] => {

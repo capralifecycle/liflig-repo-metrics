@@ -27,19 +27,30 @@ const TODO_FILTERS: (keyof Filter)[] = [
   "showOnlyWithVulns",
 ]
 
+/** The repo name in the `?selectedRepo=<name>` deep link, if any. */
+export const selectedRepoNameFromUrl = (): string | null =>
+  new URLSearchParams(location.search).get("selectedRepo") || null
+
 interface Props {
   data: WebappData
   filter: Filter
+  sidebarCollapsed: boolean
+  onSidebarCollapsedChange: (collapsed: boolean) => void
 }
 
-export const DataList: React.FC<Props> = ({ data, filter }) => {
+export const DataList: React.FC<Props> = ({
+  data,
+  filter,
+  sidebarCollapsed,
+  onSidebarCollapsedChange,
+}) => {
   const [state, dispatch] = React.useReducer(filterReducer, filter)
   // Initialise the selected repo from the `?selectedRepo=<name>` URL param so
   // the detail sidebar is deep-linkable. Matched by repo name, not id.
   const [selectedRepoId, setSelectedRepoId] = React.useState<string | null>(
     () => {
-      const name = new URLSearchParams(location.search).get("selectedRepo")
-      if (!name) return null
+      const name = selectedRepoNameFromUrl()
+      if (name == null) return null
       return data.repos.find((r) => r.name === name)?.id ?? null
     },
   )
@@ -49,11 +60,23 @@ export const DataList: React.FC<Props> = ({ data, filter }) => {
     [data.repos, selectedRepoId],
   )
 
-  const handleSelectRepo = React.useCallback(
-    (repo: Repo) =>
-      setSelectedRepoId((prev) => (prev === repo.id ? null : repo.id)),
-    [],
-  )
+  // The filter sidebar collapses while the detail panel is open, then returns
+  // to how it was before the panel opened.
+  const [sidebarCollapsedBeforePanel, setSidebarCollapsedBeforePanel] =
+    React.useState(false)
+
+  const selectRepo = (id: string | null) => {
+    if (selectedRepoId == null && id != null) {
+      setSidebarCollapsedBeforePanel(sidebarCollapsed)
+      onSidebarCollapsedChange(true)
+    } else if (selectedRepoId != null && id == null) {
+      onSidebarCollapsedChange(sidebarCollapsedBeforePanel)
+    }
+    setSelectedRepoId(id)
+  }
+
+  const handleSelectRepo = (repo: Repo) =>
+    selectRepo(repo.id === selectedRepoId ? null : repo.id)
 
   React.useEffect(() => {
     const parts = [toQueryString(state)].filter(Boolean)
@@ -481,12 +504,12 @@ export const DataList: React.FC<Props> = ({ data, filter }) => {
               filterVulName={state.filterVulName}
               selectedRepoId={selectedRepoId ?? undefined}
               onSelectRepo={handleSelectRepo}
-              compact
+              compact={selectedRepo != null}
             />
           </React.Fragment>
         )
       })}
-      <RepoSidebar repo={selectedRepo} onClose={() => setSelectedRepoId(null)} />
+      <RepoSidebar repo={selectedRepo} onClose={() => selectRepo(null)} />
     </>
   )
 }
