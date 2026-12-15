@@ -11,7 +11,7 @@
     "@liflig/cdk": "3.36.4",
     "@liflig/cdk-cloudfront-auth": "1.10.22",
     "@liflig/load-secrets": "1.1.291",
-    "@types/node": "24.19.4",
+    "@types/node": "24.19.5",
     "aws-cdk": "2.1149.0",
     "esbuild": "0.28.2",
     "typescript": "7.0.2"
