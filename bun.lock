@@ -17,7 +17,7 @@
         "constructs": "10.8.1",
       },
       "devDependencies": {
-        "@liflig/cdk": "3.36.4",
+        "@liflig/cdk": "3.36.5",
         "@liflig/cdk-cloudfront-auth": "1.10.22",
         "@liflig/load-secrets": "1.1.291",
         "@types/node": "24.19.5",
@@ -238,7 +238,7 @@
 
     "@js-temporal/polyfill": ["@js-temporal/polyfill@0.5.1", "", { "dependencies": { "jsbi": "^4.3.0" } }, "sha512-hloP58zRVCRSpgDxmqCWJNlizAlUgJFqG2ypq79DCvyv9tHjRYMDOcPFjzfl/A1/YxDvRCZz8wvZvmapQnKwFQ=="],
 
-    "@liflig/cdk": ["@liflig/cdk@3.36.4", "", { "dependencies": { "@aws-sdk/client-ssm": "3.1188.0", "@capraconsulting/webapp-deploy-lambda": "2.5.220", "aws-jwt-verify": "5.2.1" }, "peerDependencies": { "aws-cdk-lib": "^2.221.0", "constructs": "^10.0.0" }, "bin": { "cdk-create-snapshots": "lib/bin/cdk-create-snapshots.js", "fetch-pipeline-variables": "lib/bin/fetch-pipeline-variables.js" } }, "sha512-qUJAQq64HKJs1cRJLg/HoSeaKMSWIN5eW6ehaxTuX1Zc/v/qz5LXfUyFmXLKm7hJoiXc37L4r1CEQoiFcNAAAQ=="],
+    "@liflig/cdk": ["@liflig/cdk@3.36.5", "", { "dependencies": { "@aws-sdk/client-ssm": "3.1188.0", "@capraconsulting/webapp-deploy-lambda": "2.5.221", "aws-jwt-verify": "5.2.1" }, "peerDependencies": { "aws-cdk-lib": "^2.221.0", "constructs": "^10.0.0" }, "bin": { "cdk-create-snapshots": "lib/bin/cdk-create-snapshots.js", "fetch-pipeline-variables": "lib/bin/fetch-pipeline-variables.js" } }, "sha512-p44UKGEj1nrAGeuh3ux9K+jwW4JP2jYGGVnIMFEBSjNtWN7Ygggxf+l9CeKSvr2WK2fQtiUBxpOpzBhokpnI0w=="],
 
     "@liflig/cdk-cloudfront-auth": ["@liflig/cdk-cloudfront-auth@1.10.22", "", { "peerDependencies": { "aws-cdk-lib": "^2.0.0" } }, "sha512-BPRd8Jd46WMtXQiNnz3klCjEtQ2KvUBmtgzYvoerr5UI7AqOjwWIHmPjnO6IRDjqrrRnaW2PD5P8MLp07veuSw=="],
 
@@ -642,7 +642,7 @@
 
     "@hnw/date-tibetan/astronomia": ["astronomia@4.2.0", "", {}, "sha512-mTvpBGyXB80aSsDhAAiuwza5VqAyqmj5yzhjBrFhRy17DcWDzJrb8Vdl4Sm+g276S+mY7bk/5hi6akZ5RQFeHg=="],
 
-    "@liflig/cdk/@capraconsulting/webapp-deploy-lambda": ["@capraconsulting/webapp-deploy-lambda@2.5.220", "", { "peerDependencies": { "aws-cdk-lib": "^2.0.0", "constructs": "^10.0.0" } }, "sha512-agjgCyg/4ajpXsqIoXfTsFsEjT1A10Q0sM4lHF/fyxochy0+XutoY8kcBwXI0b6qB3U/VtJEytXY/z9WFk+JCg=="],
+    "@liflig/cdk/@capraconsulting/webapp-deploy-lambda": ["@capraconsulting/webapp-deploy-lambda@2.5.221", "", { "peerDependencies": { "aws-cdk-lib": "^2.0.0", "constructs": "^10.0.0" } }, "sha512-Azd2JrSruc6isuwEBqjcmNM7wjeHdMR9uUzxUZB0C5BF0ZoGzUgBPvVcVGTvwX1+3gqXq0XYgH+LAgOdJUhZ0A=="],
 
     "@liflig/load-secrets/@aws-sdk/client-secrets-manager": ["@aws-sdk/client-secrets-manager@3.1189.0", "", { "dependencies": { "@aws-sdk/core": "^3.981.4", "@aws-sdk/credential-provider-node": "^3.972.102", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.42.0", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-x+qSnW0TNKvb6ELX1wROGFELAtEiaf7xKcWbUbceF6ZFSEOP9yczxgmZlB00JUuW8J+5dAOnQfbep2BAr3LrEg=="],
 
