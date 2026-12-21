@@ -46,7 +46,7 @@
         "@aws-sdk/client-s3": "3.1193.0",
         "@aws-sdk/client-secrets-manager": "3.1193.0",
         "@octokit/types": "19.0.0",
-        "@slack/types": "3.5.0",
+        "@slack/types": "3.6.0",
         "@types/aws-lambda": "8.10.165",
         "@types/bun": "1.4.5",
         "@types/js-yaml": "4.0.9",
@@ -326,7 +326,7 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.0.1", "", {}, "sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw=="],
 
-    "@slack/types": ["@slack/types@3.5.0", "", {}, "sha512-Lrv9kU0D32U6H786tZv1kEEQNHPmcuztPUM6KsFHKdfVT7mLsUIrLYZ2DPk5DuYRLJfWe93jVoCGWO8EyP6U9Q=="],
+    "@slack/types": ["@slack/types@3.6.0", "", {}, "sha512-6It3maxpJFEwTyAJV8JN1ndz8egTo/p94+GnMvUB6v1g3oA872TUUDzyHg9u277F2819szodSpmXpNHeOYmwsA=="],
 
     "@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
 
