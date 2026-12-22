@@ -48,7 +48,7 @@
         "@octokit/types": "19.0.0",
         "@slack/types": "3.6.0",
         "@types/aws-lambda": "8.10.165",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/js-yaml": "4.0.9",
         "@types/lodash-es": "4.17.12",
         "@types/node": "24.19.5",
@@ -76,7 +76,7 @@
       },
       "devDependencies": {
         "@liflig/repo-metrics-repo-collector-types": "workspace:*",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/lodash-es": "4.17.12",
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
@@ -344,7 +344,7 @@
 
     "@types/aws-lambda": ["@types/aws-lambda@8.10.165", "", {}, "sha512-zV/gCSRMFsLEmU/IjbDSP62ASJYKQx2CGR1nuwUFJapA3kDYdB1xQ9JUkUDo+N0Mx9j69qTJK6i41ZpGvILvQQ=="],
 
-    "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
+    "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/chai": ["@types/chai@5.2.3", "", { "dependencies": { "@types/deep-eql": "*", "assertion-error": "^2.0.1" } }, "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA=="],
 
@@ -440,7 +440,7 @@
 
     "bowser": ["bowser@2.15.0", "", {}, "sha512-xic6KSZglg/I4ymp45fdM4GWfYpBK79Fxd/TOvJktlaPgQqqDxvmGwOPZl2V0dyeS3Lj5c180bLhXF43iyAjZQ=="],
 
-    "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "caldate": ["caldate@3.0.0", "", { "dependencies": { "moment-timezone": "^0.6.6" } }, "sha512-qzVFStlZEohBEJ0NEgX79iRAk2vm25ZsbHM/KJLD35sXmEEG/O4HahJTD8/EJdwBcomT3bfsJ7RLLAPJsUiYNQ=="],
 

@@ -18,7 +18,7 @@
     "@octokit/types": "19.0.0",
     "@slack/types": "3.6.0",
     "@types/aws-lambda": "8.10.165",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/js-yaml": "4.0.9",
     "@types/lodash-es": "4.17.12",
     "@types/node": "24.19.5",
