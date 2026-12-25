@@ -10,7 +10,7 @@
   "devDependencies": {
     "@liflig/cdk": "3.36.9",
     "@liflig/cdk-cloudfront-auth": "1.10.22",
-    "@liflig/load-secrets": "1.1.295",
+    "@liflig/load-secrets": "1.1.296",
     "@types/node": "24.19.5",
     "aws-cdk": "2.1151.0",
     "esbuild": "0.28.2",
