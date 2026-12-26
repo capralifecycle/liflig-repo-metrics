@@ -19,7 +19,7 @@
       "devDependencies": {
         "@liflig/cdk": "3.36.9",
         "@liflig/cdk-cloudfront-auth": "1.10.22",
-        "@liflig/load-secrets": "1.1.296",
+        "@liflig/load-secrets": "1.1.297",
         "@types/node": "24.19.5",
         "aws-cdk": "2.1151.0",
         "esbuild": "0.28.2",
@@ -102,7 +102,7 @@
 
     "@aws-sdk/client-ssm": ["@aws-sdk/client-ssm@3.1192.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.1", "@aws-sdk/credential-provider-node": "^3.973.1", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.43.1", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-uIUnun0EgcrWulwC5y6YbQlGgAtm2MITo0Vu1/Cswb4yy3YOfJpbfHEO9d/iw2c/FpJR6CnQUyWL77c+vLyWJw=="],
 
-    "@aws-sdk/client-sts": ["@aws-sdk/client-sts@3.1195.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.2", "@aws-sdk/credential-provider-node": "^3.973.2", "@aws-sdk/signature-v4-multi-region": "^3.996.53", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.43.2", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-vWYtJwhrcgRCa03xpCVVmQbTlUYTzwt+fDrsx/dJc+Z71Q4k74MVDrKBR5HULbn+eBVViA+cK1pcoKd2f/y5Cw=="],
+    "@aws-sdk/client-sts": ["@aws-sdk/client-sts@3.1196.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.2", "@aws-sdk/credential-provider-node": "^3.973.2", "@aws-sdk/signature-v4-multi-region": "^3.996.53", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.43.2", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-9c1aIaA4H3VJWKZHm0Z456tYyEHdGOgtyaPxdEeIK8MmJEMalkfNbSQMcNveabpdt8GOmGqUuYxhm1nm6Ex0Lg=="],
 
     "@aws-sdk/core": ["@aws-sdk/core@3.982.2", "", { "dependencies": { "@aws-sdk/types": "^3.975.2", "@aws-sdk/xml-builder": "^3.972.45", "@aws/lambda-invoke-store": "^0.3.0", "@smithy/core": "^3.43.2", "@smithy/signature-v4": "^5.7.6", "@smithy/types": "^4.21.0", "bowser": "^2.11.0", "tslib": "^2.6.2" } }, "sha512-HfR8wRRXRAXC1/baKX3oLhTd9oky9ZRaDLSRFx8wufNH0eiOgLBbiaaJ6cInbNePQ5Udl4dlP8KqX7f4wScFQg=="],
 
@@ -242,7 +242,7 @@
 
     "@liflig/cdk-cloudfront-auth": ["@liflig/cdk-cloudfront-auth@1.10.22", "", { "peerDependencies": { "aws-cdk-lib": "^2.0.0" } }, "sha512-BPRd8Jd46WMtXQiNnz3klCjEtQ2KvUBmtgzYvoerr5UI7AqOjwWIHmPjnO6IRDjqrrRnaW2PD5P8MLp07veuSw=="],
 
-    "@liflig/load-secrets": ["@liflig/load-secrets@1.1.296", "", { "dependencies": { "@aws-sdk/client-secrets-manager": "3.1195.0", "@aws-sdk/client-sts": "3.1195.0", "read": "6.0.0" } }, "sha512-SAnlbIjeWYukZlR5EiocL2bWtG/osyHL9zcrjulDHWPojSbEG7umorC8eLS0qd0Se9qmP5+M1lYR3wpKc/KIIw=="],
+    "@liflig/load-secrets": ["@liflig/load-secrets@1.1.297", "", { "dependencies": { "@aws-sdk/client-secrets-manager": "3.1196.0", "@aws-sdk/client-sts": "3.1196.0", "read": "6.0.0" } }, "sha512-FPlQdwrW1WAj3hSH4P1cynlF0dKKO+aj+sJ010xRJXwoAwl/DetYCT6FfHO/Ilblc8mlgm7X8QvXpNqVY26R6w=="],
 
     "@liflig/repo-metrics-infrastructure": ["@liflig/repo-metrics-infrastructure@workspace:packages/infrastructure"],
 
@@ -649,8 +649,6 @@
     "@hnw/date-tibetan/astronomia": ["astronomia@4.2.0", "", {}, "sha512-mTvpBGyXB80aSsDhAAiuwza5VqAyqmj5yzhjBrFhRy17DcWDzJrb8Vdl4Sm+g276S+mY7bk/5hi6akZ5RQFeHg=="],
 
     "@liflig/cdk/@capraconsulting/webapp-deploy-lambda": ["@capraconsulting/webapp-deploy-lambda@2.5.222", "", { "peerDependencies": { "aws-cdk-lib": "^2.0.0", "constructs": "^10.0.0" } }, "sha512-DLpjOx8Wmnj83WcreboKBrEGaEVpJpr9PYtfzzw5s/DCgFpGRaU3QK3VV/PByNMZlGBlXxDlYMIKN00iFEjXJQ=="],
-
-    "@liflig/load-secrets/@aws-sdk/client-secrets-manager": ["@aws-sdk/client-secrets-manager@3.1195.0", "", { "dependencies": { "@aws-sdk/core": "^3.982.2", "@aws-sdk/credential-provider-node": "^3.973.2", "@aws-sdk/types": "^3.975.2", "@smithy/core": "^3.43.2", "@smithy/fetch-http-handler": "^5.8.1", "@smithy/node-http-handler": "^4.14.2", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-HteVKEAkrEYIhMSeGdHDJHIdJBIYwaVmIFUVy+D7+ksoJ+chbADeHGOEGDhO0nfflh5GG7uwJwyCTXXeDP2Aug=="],
 
     "@octokit/auth-app/@octokit/types": ["@octokit/types@18.0.0", "", { "dependencies": { "@octokit/openapi-types": "^29.0.1" } }, "sha512-l6bAF43PNxkJp6g+W4PjoUSSkxHomXw2nOum5CTftJz1NlV3vu93NImgOYtLf6CbBUb5j+fiuzW0PPQ5JTSvZA=="],
 
